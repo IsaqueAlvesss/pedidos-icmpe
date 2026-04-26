@@ -1,0 +1,130 @@
+﻿<%- include('../partials/layout-top') %>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <h4 class="mb-1">Solicitação <%= request.protocol %></h4>
+            <span class="badge status-<%= request.status.toLowerCase() %>"><%= request.status %></span>
+          </div>
+          <div class="text-end">
+            <div class="text-muted">Criada em</div>
+            <div><%= formatDateTime(request.created_at) %></div>
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="label">Solicitante</div>
+            <div><%= request.requester_name %></div>
+          </div>
+          <div class="col-md-6">
+            <div class="label">Pastor responsável</div>
+            <div><%= request.pastor_name %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Igreja</div>
+            <div><%= request.church_name || '-' %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Código da igreja</div>
+            <div><%= request.church_code %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Contato</div>
+            <div><%= request.contact %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Cidade/Polo</div>
+            <div><%= request.city %> - <%= request.district %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Área</div>
+            <div><%= request.area || '-' %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Categoria</div>
+            <div><%= formatCategory(request.category) %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Prioridade</div>
+            <div><%= formatPriority(request.priority) %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Data necessária</div>
+            <div><%= formatDate(request.needed_date) %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Orçamento 1 (R$)</div>
+            <div><%= formatCurrency(request.budget_value_1) %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Orçamento 2 (R$)</div>
+            <div><%= formatCurrency(request.budget_value_2) %></div>
+          </div>
+          <div class="col-md-4">
+            <div class="label">Orçamento 3 (R$)</div>
+            <div><%= formatCurrency(request.budget_value_3) %></div>
+          </div>
+          <div class="col-12">
+            <div class="label">Descrição detalhada</div>
+            <div class="text-muted"><%= request.description %></div>
+          </div>
+        </div>
+
+        <hr>
+
+        <h5>Anexos / Orçamentos</h5>
+        <div class="list-group">
+          <% files.forEach(function(file) { %>
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <strong><%= file.original_name %></strong>
+                <div class="small text-muted"><%= Math.round(file.size_bytes / 1024) %> KB</div>
+              </div>
+              <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-outline-primary">Baixar</a>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h5 class="mb-3">Status da validação</h5>
+        <div class="mb-3">
+          <div class="label">Catálogo</div>
+          <div><%= request.catalog_code || '-' %></div>
+        </div>
+        <div class="mb-3">
+          <div class="label">Aprovado por</div>
+          <div><%= request.approved_by_name || '-' %></div>
+        </div>
+        <div class="mb-3">
+          <div class="label">Data</div>
+          <div><%= formatDateTime(request.approved_at) %></div>
+        </div>
+        <% if (request.rejected_reason) { %>
+          <div class="mb-3">
+            <div class="label">Motivo da recusa</div>
+            <div class="text-danger"><%= request.rejected_reason %></div>
+          </div>
+        <% } %>
+        <% if (request.admin_notes) { %>
+          <div class="mb-0">
+            <div class="label">Notas da administração</div>
+            <div><%= request.admin_notes %></div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

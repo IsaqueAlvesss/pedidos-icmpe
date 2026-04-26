@@ -1,0 +1,260 @@
+﻿<%- include('../partials/layout-top') %>
+
+<% const topFiles = files.slice(0, 3); %>
+<% const budgetValues = [request.budget_value_1, request.budget_value_2, request.budget_value_3]; %>
+
+<div class="row g-4">
+  <div class="col-12 col-xxl-8">
+    <div class="card section-card request-hero">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <div class="eyebrow">Protocolo</div>
+            <h3 class="mb-2 request-protocol"><%= request.protocol %></h3>
+            <span class="badge status-<%= request.status.toLowerCase() %> request-status"><%= request.status %></span>
+          </div>
+          <div class="text-end">
+            <div class="eyebrow">Criada em</div>
+            <div class="fw-semibold"><%= formatDateTime(request.created_at) %></div>
+            <div class="text-muted small mt-1">Catálogo: <strong><%= request.catalog_code || '-' %></strong></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="info-grid">
+          <div class="info-tile">
+            <div class="label">Solicitante</div>
+            <div><%= request.requester_name %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Usuário cadastrado</div>
+            <div><%= request.requester_user_name || '-' %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Pastor responsavel</div>
+            <div><%= request.pastor_name %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Igreja</div>
+            <div><%= request.church_name || '-' %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Código da igreja</div>
+            <div><%= request.church_code %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Contato</div>
+            <div><%= request.contact %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Cidade/Polo</div>
+            <div><%= request.city %> - <%= request.district %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Área</div>
+            <div><%= request.area || '-' %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Categoria</div>
+            <div><%= formatCategory(request.category) %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Prioridade</div>
+            <div><%= formatPriority(request.priority) %></div>
+          </div>
+          <div class="info-tile">
+            <div class="label">Data necessaria</div>
+            <div><%= formatDate(request.needed_date) %></div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div>
+          <div class="label">Descrição detalhada</div>
+          <p class="text-muted mb-0"><%= request.description %></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-1">Orçamentos anexados</h5>
+            <p class="text-muted mb-0">Arquivos enviados para comparação e validação</p>
+          </div>
+          <span class="badge bg-secondary-subtle text-secondary"><%= files.length %> arquivos</span>
+        </div>
+        <div class="file-grid mt-3">
+          <% files.forEach(function(file) { %>
+            <div class="file-card">
+              <div class="file-icon <%= file.mime_type && file.mime_type.startsWith('image/') ? 'is-image' : '' %>">
+                <% if (file.mime_type && file.mime_type.startsWith('image/')) { %>
+                  <img src="/files/<%= file.id %>/download" alt="<%= file.original_name %>" />
+                <% } else { %>
+                  <span>PDF</span>
+                <% } %>
+              </div>
+              <div class="file-meta">
+                <div class="file-name"><%= file.original_name %></div>
+                <div class="file-size"><%= Math.round(file.size_bytes / 1024) %> KB</div>
+              </div>
+              <div class="file-actions">
+                <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-light">Visualizar</a>
+                <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-outline-primary">Download</a>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="mb-1">Comparação dos 3 Orçamentos</h5>
+            <p class="text-muted mb-0">Visão rápida dos três primeiros anexos</p>
+          </div>
+          <% if (files.length < 3) { %>
+            <span class="badge bg-warning-subtle text-warning">Menos de 3 orçamentos</span>
+          <% } else { %>
+            <span class="badge bg-success-subtle text-success">3 orçamentos prontos</span>
+          <% } %>
+        </div>
+        <div class="comparison-grid mt-3">
+          <% if (topFiles.length === 0) { %>
+            <div class="empty-card">Nenhum orçamento disponível para comparação.</div>
+          <% } %>
+          <% topFiles.forEach(function(file, index) { %>
+            <div class="comparison-card">
+            <div class="comparison-header">
+              <span class="comparison-step">Orçamento <%= index + 1 %></span>
+              <span class="comparison-size"><%= Math.round(file.size_bytes / 1024) %> KB</span>
+            </div>
+            <div class="comparison-preview">
+                <% if (file.mime_type && file.mime_type.startsWith('image/')) { %>
+                  <img src="/files/<%= file.id %>/download" alt="<%= file.original_name %>" />
+                <% } else { %>
+                  <div class="pdf-preview">PDF</div>
+                <% } %>
+            </div>
+            <div class="comparison-name"><%= file.original_name %></div>
+            <div class="comparison-value"><%= formatCurrency(budgetValues[index]) %></div>
+            <div class="comparison-actions">
+              <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-light">Visualizar</a>
+              <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-outline-primary">Download</a>
+            </div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4">
+      <div class="card-body">
+        <h5 class="mb-3">Histórico da Solicitação</h5>
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-dot"></div>
+            <div>
+              <div class="timeline-title">Criada</div>
+              <div class="timeline-meta"><%= formatDateTime(request.created_at) %></div>
+              <span class="badge bg-secondary-subtle text-secondary">Abertura</span>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot is-info"></div>
+            <div>
+              <div class="timeline-title">Em revisão</div>
+              <div class="timeline-meta"><%= request.status === 'PENDENTE' ? 'Em andamento' : 'Concluída' %></div>
+              <span class="badge bg-info-subtle text-info">Revisão</span>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot is-success"></div>
+            <div>
+              <div class="timeline-title">Aprovada</div>
+              <div class="timeline-meta"><%= formatDateTime(request.approved_at) %></div>
+              <span class="badge bg-success-subtle text-success">Aprovação</span>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot is-danger"></div>
+            <div>
+              <div class="timeline-title">Recusada</div>
+              <div class="timeline-meta"><%= request.status === 'RECUSADO' ? formatDateTime(request.updated_at) : '-' %></div>
+              <span class="badge bg-danger-subtle text-danger">Recusa</span>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-dot is-brand"></div>
+            <div>
+              <div class="timeline-title">Catalogada</div>
+              <div class="timeline-meta"><%= request.catalog_code ? request.catalog_code : '-' %></div>
+              <span class="badge bg-primary-subtle text-primary">Catálogo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xxl-4">
+    <div class="card section-card">
+      <div class="card-body">
+        <h6 class="text-uppercase text-muted">Checklist de validação</h6>
+        <ul class="checklist checklist-premium">
+          <li>3 orçamentos anexados</li>
+          <li>Categoria e prioridade conferidas</li>
+          <li>Descrição revisada</li>
+          <li>Contato e cidade confirmados</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4 action-panel">
+      <div class="card-body">
+        <h5 class="mb-3">Ações da administração</h5>
+        <% if (request.status !== 'PENDENTE') { %>
+          <div class="alert alert-info">Esta solicitação ja foi analisada.</div>
+        <% } %>
+
+        <form action="/admin/requests/<%= request.id %>/approve" method="post" class="mb-4">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="mb-3">
+            <label class="form-label">Notas da administração</label>
+            <textarea name="admin_notes" class="form-control form-control-lg" rows="3"><%= request.admin_notes || '' %></textarea>
+          </div>
+          <button class="btn btn-success btn-lg w-100" type="submit" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>>Aprovar e catalogar</button>
+        </form>
+
+        <form action="/admin/requests/<%= request.id %>/reject" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="mb-3">
+            <label class="form-label">Motivo da recusa</label>
+            <textarea name="rejected_reason" class="form-control form-control-lg" rows="3" required <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>><%= request.rejected_reason || '' %></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Notas adicionais</label>
+            <textarea name="admin_notes" class="form-control" rows="2" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>><%= request.admin_notes || '' %></textarea>
+          </div>
+          <button class="btn btn-outline-danger btn-lg w-100" type="submit" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>>Recusar solicitação</button>
+        </form>
+
+        <div class="divider"></div>
+
+        <div class="small text-muted">
+          Catalogacao: <strong><%= request.catalog_code || '-' %></strong><br>
+          Aprovado por: <strong><%= request.approved_by_name || '-' %></strong><br>
+          Data: <strong><%= formatDateTime(request.approved_at) %></strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>
+

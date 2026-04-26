@@ -1,0 +1,277 @@
+<%- include('../partials/layout-top') %>
+
+<% const total = counts.PENDENTE + counts.APROVADO + counts.RECUSADO; %>
+<% const approvalRate = total ? Math.round((counts.APROVADO / total) * 100) : 0; %>
+<% const query = []; %>
+<% if (filters) { Object.entries(filters).forEach(function(pair) { const key = pair[0]; const value = pair[1]; if (value) query.push(`${key}=${encodeURIComponent(value)}`); }); } %>
+<% const qs = query.length ? `?${query.join('&')}` : ''; %>
+
+<div class="card filter-card mb-4">
+  <div class="card-body">
+    <form class="row g-3 align-items-end" method="get" action="/admin/reports">
+      <div class="col-12 col-md-3">
+        <label class="form-label">Data inicial</label>
+        <input type="date" name="start_date" class="form-control" value="<%= filters && filters.start_date ? filters.start_date : '' %>">
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label">Data final</label>
+        <input type="date" name="end_date" class="form-control" value="<%= filters && filters.end_date ? filters.end_date : '' %>">
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+          <option value="">Todos</option>
+          <option value="PENDENTE" <%= filters && filters.status === 'PENDENTE' ? 'selected' : '' %>>PENDENTE</option>
+          <option value="APROVADO" <%= filters && filters.status === 'APROVADO' ? 'selected' : '' %>>APROVADO</option>
+          <option value="RECUSADO" <%= filters && filters.status === 'RECUSADO' ? 'selected' : '' %>>RECUSADO</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label">Categoria</label>
+        <select name="category" class="form-select">
+          <option value="">Todas</option>
+          <option value="Som" <%= filters && filters.category === 'Som' ? 'selected' : '' %>>Som</option>
+          <option value="Projecao" <%= filters && filters.category === 'Projecao' ? 'selected' : '' %>>Projeção</option>
+          <option value="Instrumentos" <%= filters && filters.category === 'Instrumentos' ? 'selected' : '' %>>Instrumentos</option>
+          <option value="Informatica" <%= filters && filters.category === 'Informatica' ? 'selected' : '' %>>Informática</option>
+          <option value="Mobiliario" <%= filters && filters.category === 'Mobiliario' ? 'selected' : '' %>>Mobiliário</option>
+          <option value="Outros" <%= filters && filters.category === 'Outros' ? 'selected' : '' %>>Outros</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label">Cidade</label>
+        <input type="text" name="city" class="form-control" placeholder="Ex: Recife" value="<%= filters && filters.city ? filters.city : '' %>">
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-2 justify-content-end">
+        <a class="btn btn-light" href="/admin/reports">Limpar filtros</a>
+        <button class="btn btn-outline-primary" type="submit">Aplicar filtros</button>
+        <a class="btn btn-primary" href="/admin/reports/pdf<%= qs %>">Baixar PDF</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <div class="stat-card status-amber">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 3" />
+      </svg>
+    </div>
+    <div class="stat-meta">
+      <div class="stat-label">Pendentes</div>
+      <div class="stat-value"><%= counts.PENDENTE %></div>
+      <div class="stat-trend trend-amber">Aguardando revisão</div>
+    </div>
+  </div>
+
+  <div class="stat-card status-green">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6L9 17l-5-5" />
+      </svg>
+    </div>
+    <div class="stat-meta">
+      <div class="stat-label">Aprovadas</div>
+      <div class="stat-value"><%= counts.APROVADO %></div>
+      <div class="stat-trend trend-green">Catálogo gerado</div>
+    </div>
+  </div>
+
+  <div class="stat-card status-red">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+        <circle cx="12" cy="12" r="9" />
+      </svg>
+    </div>
+    <div class="stat-meta">
+      <div class="stat-label">Recusadas</div>
+      <div class="stat-value"><%= counts.RECUSADO %></div>
+      <div class="stat-trend trend-red">Revisão necessária</div>
+    </div>
+  </div>
+
+  <div class="stat-card status-blue">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12l9-9 9 9" />
+        <path d="M9 21V9h6v12" />
+      </svg>
+    </div>
+    <div class="stat-meta">
+      <div class="stat-label">Total geral</div>
+      <div class="stat-value"><%= total %></div>
+      <div class="stat-trend trend-blue">Visão consolidada</div>
+    </div>
+  </div>
+
+  <div class="stat-card status-green">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20V10" />
+        <path d="M18 20V4" />
+        <path d="M6 20v-4" />
+      </svg>
+    </div>
+    <div class="stat-meta">
+      <div class="stat-label">Taxa de aprovação</div>
+      <div class="stat-value"><%= approvalRate %>%</div>
+      <div class="stat-trend trend-green">Base: <%= total %> solicitações</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-2">
+  <div class="col-12 col-xl-6">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Distribuição por categoria</h5>
+          <p class="text-muted mb-0">Volume de solicitações por tipo</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (!byCategory || byCategory.length === 0) { %>
+              <tr>
+                <td colspan="2" class="text-center py-4 text-muted">Sem dados.</td>
+              </tr>
+            <% } %>
+            <% (byCategory || []).forEach(function(row) { %>
+              <tr>
+                <td><%= formatCategory(row.category) %></td>
+                <td><strong><%= row.total %></strong></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-6">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Top cidades</h5>
+          <p class="text-muted mb-0">Principais localidades no período</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Cidade</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (!byCity || byCity.length === 0) { %>
+              <tr>
+                <td colspan="2" class="text-center py-4 text-muted">Sem dados.</td>
+              </tr>
+            <% } %>
+            <% (byCity || []).forEach(function(row) { %>
+              <tr>
+                <td><%= row.city || '-' %></td>
+                <td><strong><%= row.total %></strong></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-2">
+  <div class="col-12 col-xl-7">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Solicitações recentes</h5>
+          <p class="text-muted mb-0">Últimos registros criados</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Protocolo</th>
+              <th>Solicitante</th>
+              <th>Código</th>
+              <th>Cidade</th>
+              <th>Status</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (recent.length === 0) { %>
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">Sem registros.</td>
+              </tr>
+            <% } %>
+            <% recent.forEach(function(req) { %>
+              <tr>
+                <td><strong><%= req.protocol %></strong></td>
+                <td><%= req.requester_name %></td>
+                <td><%= req.church_code %></td>
+                <td><%= req.city %></td>
+                <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
+                <td><%= formatDateTime(req.created_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Aprovações recentes</h5>
+          <p class="text-muted mb-0">Catálogos gerados</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Catálogo</th>
+              <th>Aprovado por</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (approvals.length === 0) { %>
+              <tr>
+                <td colspan="3" class="text-center py-4 text-muted">Sem aprovações.</td>
+              </tr>
+            <% } %>
+            <% approvals.forEach(function(row) { %>
+              <tr>
+                <td><strong><%= row.catalog_code || '-' %></strong></td>
+                <td><%= row.approved_by_name || '-' %></td>
+                <td><%= formatDateTime(row.approved_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

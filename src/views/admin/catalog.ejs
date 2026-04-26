@@ -1,0 +1,62 @@
+﻿<%- include('../partials/layout-top') %>
+
+<div class="table-card">
+  <div class="table-card-header">
+    <div>
+      <h5 class="mb-1">Catálogo geral</h5>
+      <p class="text-muted mb-0">Todas as solicitações aprovadas</p>
+    </div>
+    <a href="/admin/requests" class="btn btn-outline-primary btn-sm">Validar solicitações</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover table-premium mb-0">
+      <thead>
+        <tr>
+          <th>Código catálogo</th>
+          <th>Protocolo</th>
+          <th>Solicitante</th>
+          <th>Código igreja</th>
+          <th>Cidade</th>
+          <th>Categoria</th>
+          <th>Prioridade</th>
+          <th>Aprovado em</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (requests.length === 0) { %>
+          <tr>
+            <td colspan="9" class="text-center py-4 text-muted">Nenhum item aprovado ainda.</td>
+          </tr>
+        <% } %>
+        <% requests.forEach(function(req) { %>
+          <tr>
+            <td><strong><%= req.catalog_code %></strong></td>
+            <td><%= req.protocol %></td>
+            <td><%= req.requester_name %></td>
+            <td><%= req.church_code %></td>
+            <td><%= req.city %></td>
+            <td><%= formatCategory(req.category) %></td>
+            <td><%= formatPriority(req.priority) %></td>
+            <td><%= formatDateTime(req.approved_at) %></td>
+            <td class="text-end">
+              <a href="/admin/requests/<%= req.id %>" class="btn btn-sm btn-outline-primary">Detalhes</a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-footer">
+    <nav aria-label="Paginacao">
+      <ul class="pagination mb-0">
+        <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+        <li class="page-item active"><span class="page-link">1</span></li>
+        <li class="page-item disabled"><span class="page-link">Proximo</span></li>
+      </ul>
+    </nav>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>
+

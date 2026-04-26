@@ -1,0 +1,87 @@
+<%- include('../partials/layout-top') %>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Usuários pendentes</h5>
+          <p class="text-muted mb-0">Aprovações necessárias para liberar acesso</p>
+        </div>
+        <span class="badge bg-secondary-subtle text-secondary"><%= pending.length %> pendentes</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Usuário</th>
+              <th>Perfil</th>
+              <th>Cadastro</th>
+              <th class="text-end">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (pending.length === 0) { %>
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted">Nenhum usuário pendente.</td>
+              </tr>
+            <% } %>
+            <% pending.forEach(function(user) { %>
+              <tr>
+                <td><strong><%= user.name %></strong></td>
+                <td><%= user.username %></td>
+                <td><span class="badge bg-secondary-subtle text-secondary"><%= user.role %></span></td>
+                <td><%= formatDateTime(user.created_at) %></td>
+                <td class="text-end">
+                  <form action="/admin/users/<%= user.id %>/approve" method="post" class="d-inline">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-sm btn-success" type="submit">Aprovar</button>
+                  </form>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Aprovados recentemente</h5>
+          <p class="text-muted mb-0">Últimos usuários liberados</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Aprovado por</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (recent.length === 0) { %>
+              <tr>
+                <td colspan="3" class="text-center py-4 text-muted">Sem registros recentes.</td>
+              </tr>
+            <% } %>
+            <% recent.forEach(function(user) { %>
+              <tr>
+                <td><strong><%= user.name %></strong></td>
+                <td><%= user.approved_by_name || '-' %></td>
+                <td><%= formatDateTime(user.approved_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

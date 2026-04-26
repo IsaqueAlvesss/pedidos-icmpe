@@ -1,0 +1,315 @@
+﻿<%- include('../partials/layout-top') %>
+
+<%
+  const roleLabel = profile.role === 'admin' ? 'Administrador' : (profile.role === 'revisor' ? 'Revisor' : 'Membro');
+  const isMember = profile.role === 'membro';
+%>
+
+<div class="profile-grid">
+  <div class="profile-main">
+    <div class="card section-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <div class="eyebrow">Perfil</div>
+            <h4 class="mb-1">Dados do usuário</h4>
+            <p class="text-muted mb-0">Informações gerais da conta</p>
+          </div>
+          <div class="profile-badges">
+            <span class="badge bg-secondary-subtle text-secondary text-uppercase"><%= roleLabel %></span>
+            <a href="#edit-section" class="btn btn-outline-primary btn-sm">Editar dados</a>
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="profile-list">
+          <div>
+            <div class="label">Nome completo</div>
+            <div class="fw-semibold"><%= profile.name %></div>
+          </div>
+          <div>
+            <div class="label">Usuário / e-mail</div>
+            <div class="fw-semibold"><%= profile.username %></div>
+          </div>
+          <div>
+            <div class="label">Função</div>
+            <div class="fw-semibold"><%= roleLabel %></div>
+          </div>
+          <div>
+            <div class="label">Igreja</div>
+            <div class="fw-semibold"><%= profile.church_name || 'Não informado' %></div>
+          </div>
+          <div>
+            <div class="label">Código da igreja</div>
+            <div class="fw-semibold text-muted">Em breve</div>
+          </div>
+          <div>
+            <div class="label">Data de criação</div>
+            <div class="fw-semibold"><%= formatDateTime(profile.created_at) %></div>
+          </div>
+          <div>
+            <div class="label">Último login</div>
+            <div class="fw-semibold text-muted">Sem dados</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="edit-section" class="card section-card mt-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <h5 class="mb-1">Editar informações</h5>
+            <p class="text-muted mb-0">Atualize seus dados de contato</p>
+          </div>
+        </div>
+
+        <form action="/profile" method="post" class="row g-3 mt-1">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <div class="col-md-6">
+            <label class="form-label">Nome completo</label>
+            <div class="input-icon">
+              <span class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </span>
+              <input type="text" name="name" class="form-control" value="<%= profile.name || '' %>" required>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Contato (WhatsApp/telefone)</label>
+            <div class="input-icon">
+              <span class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.5-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2z" />
+                </svg>
+              </span>
+              <input type="text" name="phone" class="form-control" value="<%= profile.phone || '' %>" placeholder="(DD) 9 9999-9999" <%= isMember ? 'required' : '' %>>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Igreja</label>
+            <div class="input-icon">
+              <span class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 10l9-7 9 7" />
+                  <path d="M5 10v10h14V10" />
+                  <path d="M9 20v-6h6v6" />
+                </svg>
+              </span>
+              <input type="text" name="church_name" class="form-control" value="<%= profile.church_name || '' %>" <%= isMember ? 'required' : '' %>>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Pastor responsável</label>
+            <div class="input-icon">
+              <span class="icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="10" cy="7" r="4" />
+                  <path d="M19 8v6" />
+                  <path d="M22 11h-6" />
+                </svg>
+              </span>
+              <input type="text" name="pastor_name" class="form-control" value="<%= profile.pastor_name || '' %>" <%= isMember ? 'required' : '' %>>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label">Código da igreja</label>
+            <input type="text" class="form-control" placeholder="Em breve" disabled>
+          </div>
+
+          <div class="col-12">
+            <button class="btn btn-primary">Salvar alterações</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-2">
+      <div class="col-12 col-xl-6">
+        <div class="card section-card h-100">
+          <div class="card-body">
+            <h5 class="mb-3">Segurança</h5>
+            <form action="/profile/password" method="post" class="row g-3">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="col-12">
+                <label class="form-label">Senha atual</label>
+                <input type="password" name="current_password" class="form-control" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Nova senha</label>
+                <input type="password" name="new_password" class="form-control" required>
+                <div class="form-text">Mínimo de 8 caracteres.</div>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Confirmar nova senha</label>
+                <input type="password" name="confirm_password" class="form-control" required>
+              </div>
+              <div class="col-12">
+                <button class="btn btn-outline-primary">Salvar nova senha</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-6">
+        <div class="card section-card h-100">
+          <div class="card-body">
+            <h5 class="mb-3">Preferências</h5>
+            <div class="preference-item">
+              <div>
+                <div class="fw-semibold">Tema</div>
+                <div class="text-muted small">Claro / Escuro</div>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" disabled>
+              </div>
+            </div>
+            <div class="preference-item">
+              <div>
+                <div class="fw-semibold">Notificações</div>
+                <div class="text-muted small">Receber notificações quando houver atualização</div>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" disabled>
+              </div>
+            </div>
+            <div class="text-muted small mt-2">Em breve</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+          <div>
+            <h5 class="mb-1">Atividade</h5>
+            <p class="text-muted mb-0"><%= isMember ? 'Resumo das suas solicitações' : 'Resumo das análises realizadas' %></p>
+          </div>
+        </div>
+
+        <div class="stats-grid mt-3">
+          <% if (isMember) { %>
+            <div class="stat-item">
+              <div class="stat-label">Total</div>
+              <div class="stat-number"><%= activity.total %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Pendentes</div>
+              <div class="stat-number"><%= activity.pendente %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Aprovadas</div>
+              <div class="stat-number"><%= activity.aprovado %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Recusadas</div>
+              <div class="stat-number"><%= activity.recusado %></div>
+            </div>
+          <% } else { %>
+            <div class="stat-item">
+              <div class="stat-label">Total analisadas</div>
+              <div class="stat-number"><%= activity.reviewedTotal || 0 %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Aprovadas por você</div>
+              <div class="stat-number"><%= activity.approvedBy || 0 %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Recusadas por você</div>
+              <div class="stat-number"><%= activity.rejectedBy || 0 %></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Sem dados</div>
+              <div class="stat-number">—</div>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="table-card mt-4">
+          <div class="table-card-header">
+            <div>
+              <h6 class="mb-1">Últimas 5 solicitações</h6>
+              <p class="text-muted mb-0">Acompanhe as movimentações mais recentes</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table table-hover table-premium mb-0">
+              <thead>
+                <tr>
+                  <th>Protocolo</th>
+                  <% if (!isMember) { %>
+                    <th>Solicitante</th>
+                  <% } %>
+                  <th>Status</th>
+                  <th>Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% const emptyCols = isMember ? 3 : 4; %>
+                <% if (!recent || recent.length === 0) { %>
+                  <tr>
+                    <td colspan="<%= emptyCols %>" class="text-center py-4 text-muted">Sem dados disponíveis.</td>
+                  </tr>
+                <% } %>
+                <% if (recent && recent.length > 0) { %>
+                  <% recent.forEach(function(item) { %>
+                    <tr>
+                      <td><strong><%= item.protocol %></strong></td>
+                      <% if (!isMember) { %>
+                        <td><%= item.requester_name || '-' %></td>
+                      <% } %>
+                      <td><span class="badge status-<%= item.status.toLowerCase() %>"><%= item.status %></span></td>
+                      <td><%= formatDateTime(item.created_at) %></td>
+                    </tr>
+                  <% }) %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="profile-side">
+    <div class="card section-card">
+      <div class="card-body">
+        <h6 class="text-uppercase text-muted">Conta</h6>
+        <div class="d-grid gap-2 mt-3">
+          <form action="/logout" method="post" class="m-0">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-primary w-100" type="submit">Sair</button>
+          </form>
+          <button class="btn btn-outline-secondary w-100" type="button" disabled title="Em breve">
+            Encerrar sessões em outros dispositivos
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card section-card mt-4">
+      <div class="card-body">
+        <h6 class="text-uppercase text-muted">Dicas rápidas</h6>
+        <ul class="checklist mt-3">
+          <li>Mantenha os dados da igreja atualizados</li>
+          <li>Use um telefone válido para contato</li>
+          <li>Atualize a senha periodicamente</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

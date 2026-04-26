@@ -1,0 +1,49 @@
+﻿<%
+  const nameParts = currentUser && currentUser.name ? currentUser.name.trim().split(' ') : [];
+  const initials = nameParts.length ? nameParts.map(p => p[0]).slice(0, 2).join('').toUpperCase() : 'U';
+  const roleLabel = isAdmin ? 'Administrador' : (isReviewer ? 'Revisor' : 'Usuário');
+  const envLabel = isAdmin ? 'Admin' : (isReviewer ? 'Revisor' : 'Igreja');
+%>
+<header class="app-header">
+  <div class="header-left">
+    <button class="btn-icon sidebar-toggle" type="button" data-sidebar-toggle aria-label="Alternar menu">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+    <div>
+      <div class="breadcrumb">
+        <span>Home</span>
+        <span class="breadcrumb-sep">/</span>
+        <span><%= isAdmin ? 'Administração' : (isReviewer ? 'Revisão' : 'Igreja') %></span>
+        <span class="breadcrumb-sep">/</span>
+        <span class="breadcrumb-current"><%= title %></span>
+      </div>
+      <h1 class="page-title"><%= title %></h1>
+      <p class="page-sub">Gestão de solicitações e orçamentos</p>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <span class="env-pill"><%= envLabel %></span>
+    <div class="dropdown">
+      <button class="profile-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="avatar"><%= initials %></span>
+        <span class="profile-info">
+          <span class="profile-name"><%= currentUser ? currentUser.name : '' %></span>
+          <span class="profile-role"><%= roleLabel %></span>
+        </span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <li><a class="dropdown-item" href="/profile">Meu perfil</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li>
+          <form action="/logout" method="post" class="m-0">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="dropdown-item text-danger" type="submit">Sair</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+</header>

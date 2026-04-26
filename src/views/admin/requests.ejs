@@ -1,0 +1,112 @@
+﻿<%- include('../partials/layout-top') %>
+
+<div class="card filter-card">
+  <div class="card-body">
+    <form method="get" action="/admin/requests" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Código igreja</label>
+        <input type="text" name="church_code" value="<%= filters.church_code || '' %>" class="form-control" placeholder="Ex: ICM-001">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Pastor</label>
+        <input type="text" name="pastor_name" value="<%= filters.pastor_name || '' %>" class="form-control" placeholder="Nome do pastor">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Cidade</label>
+        <input type="text" name="city" value="<%= filters.city || '' %>" class="form-control" placeholder="Cidade">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+          <option value="">Todos</option>
+          <option value="PENDENTE" <%= filters.status === 'PENDENTE' ? 'selected' : '' %>>PENDENTE</option>
+          <option value="APROVADO" <%= filters.status === 'APROVADO' ? 'selected' : '' %>>APROVADO</option>
+          <option value="RECUSADO" <%= filters.status === 'RECUSADO' ? 'selected' : '' %>>RECUSADO</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Início</label>
+        <input type="date" name="start_date" value="<%= filters.start_date || '' %>" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Fim</label>
+        <input type="date" name="end_date" value="<%= filters.end_date || '' %>" class="form-control">
+      </div>
+      <div class="col-12 d-flex gap-2 justify-content-end">
+        <button class="btn btn-primary">Filtrar</button>
+        <a href="/admin/requests" class="btn btn-outline-secondary">Limpar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="table-card mt-4">
+  <div class="table-card-header">
+    <div>
+      <h5 class="mb-1">Solicitações</h5>
+      <p class="text-muted mb-0">Gerencie filas de aprovação e catalogacao</p>
+    </div>
+    <div class="table-actions">
+      <span class="table-count"><%= requests.length %> registros</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover table-premium mb-0">
+      <thead>
+        <tr>
+          <th>Protocolo</th>
+          <th>Solicitante</th>
+          <th>Pastor</th>
+          <th>Código</th>
+          <th>Cidade</th>
+          <th>Status</th>
+          <th>Data</th>
+          <th>Catálogo</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (requests.length === 0) { %>
+          <tr>
+            <td colspan="9" class="text-center py-4 text-muted">Nenhuma solicitação encontrada.</td>
+          </tr>
+        <% } %>
+        <% requests.forEach(function(req) { %>
+          <tr>
+            <td><strong><%= req.protocol %></strong></td>
+            <td><%= req.requester_name %></td>
+            <td><%= req.pastor_name %></td>
+            <td><%= req.church_code %></td>
+            <td><%= req.city %></td>
+            <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
+            <td><%= formatDateTime(req.created_at) %></td>
+            <td><%= req.catalog_code || '-' %></td>
+            <td class="text-end">
+              <div class="dropdown">
+                <button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  Ações
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="/admin/requests/<%= req.id %>">Validar</a></li>
+                  <li><a class="dropdown-item" href="/admin/requests/<%= req.id %>">Detalhes</a></li>
+                </ul>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-footer">
+    <nav aria-label="Paginacao">
+      <ul class="pagination mb-0">
+        <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+        <li class="page-item active"><span class="page-link">1</span></li>
+        <li class="page-item disabled"><span class="page-link">Proximo</span></li>
+      </ul>
+    </nav>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>
+

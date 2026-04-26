@@ -1,0 +1,69 @@
+﻿<%- include('../partials/layout-top') %>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="metric-card status-pendente">
+      <div class="metric-label">Pendentes</div>
+      <div class="metric-value"><%= counts.PENDENTE %></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="metric-card status-aprovado">
+      <div class="metric-label">Aprovadas</div>
+      <div class="metric-value"><%= counts.APROVADO %></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="metric-card status-recusado">
+      <div class="metric-label">Recusadas</div>
+      <div class="metric-value"><%= counts.RECUSADO %></div>
+    </div>
+  </div>
+</div>
+
+<div class="table-card mt-4">
+  <div class="table-card-header">
+    <div>
+      <h5 class="mb-1">Minhas Solicitações</h5>
+      <p class="text-muted mb-0">Acompanhe o status das suas demandas</p>
+    </div>
+    <a href="/requests/new" class="btn btn-primary btn-sm">Nova solicitação</a>
+  </div>
+  <div class="table-wrap">
+      <table class="table table-hover table-premium mb-0">
+        <thead>
+          <tr>
+            <th>Protocolo</th>
+            <th>Categoria</th>
+            <th>Prioridade</th>
+            <th>Status</th>
+            <th>Data</th>
+            <th>Catálogo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (requests.length === 0) { %>
+            <tr>
+              <td colspan="7" class="text-center py-4 text-muted">Nenhuma solicitação registrada.</td>
+            </tr>
+          <% } %>
+          <% requests.forEach(function(req) { %>
+            <tr>
+              <td><strong><%= req.protocol %></strong></td>
+              <td><%= formatCategory(req.category) %></td>
+              <td><%= formatPriority(req.priority) %></td>
+              <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
+              <td><%= formatDateTime(req.created_at) %></td>
+              <td><%= req.catalog_code || '-' %></td>
+              <td class="text-end">
+                <a href="/requests/<%= req.id %>" class="btn btn-sm btn-outline-primary">Detalhes</a>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>
