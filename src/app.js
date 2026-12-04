@@ -36,6 +36,7 @@ app.set('view engine', 'ejs');
 Object.assign(app.locals, statusUtils);
 // Muda a cada reinício: força o navegador a baixar CSS/JS novos
 app.locals.assetVersion = Date.now().toString(36);
+app.locals.siteUrl = String(process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
 app.set('views', path.join(__dirname, 'views'));
 
 app.disable('x-powered-by');

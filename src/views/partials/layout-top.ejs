@@ -1,9 +1,34 @@
 ﻿<!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-br" prefix="og: https://ogp.me/ns#">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title><%= title %> · Sonorização ICM PE</title>
+  <%
+    const previewBase = typeof siteUrl === 'string' ? siteUrl : 'https://sonorizacaoicmpe.isaquealvess.com';
+    const previewPath = typeof currentPath === 'string' && ['/os/nova', '/os/acompanhar', '/os/duvidas'].includes(currentPath) ? currentPath : '/os/nova';
+    const previewTitle = 'Portal de Sonorização | ICM Pernambuco';
+    const previewDescription = 'Abra e acompanhe o pedido de sonorização da sua igreja. Portal da ICM Pernambuco para atendimento e análise técnica.';
+    const previewImage = previewBase + '/assets/images/preview-sonorizacao-v1.png';
+    const previewAlt = 'ICM Pernambuco — Portal de Sonorização. Abra e acompanhe o pedido da sua igreja. Arte com ondas sonoras em azul e âmbar.';
+  %>
+  <meta name="description" content="<%= previewDescription %>">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Sonorização ICM Pernambuco">
+  <meta property="og:title" content="<%= previewTitle %>">
+  <meta property="og:description" content="<%= previewDescription %>">
+  <meta property="og:url" content="<%= previewBase + previewPath %>">
+  <meta property="og:image" content="<%= previewImage %>">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1734">
+  <meta property="og:image:height" content="907">
+  <meta property="og:image:alt" content="<%= previewAlt %>">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= previewTitle %>">
+  <meta name="twitter:description" content="<%= previewDescription %>">
+  <meta name="twitter:image" content="<%= previewImage %>">
+  <meta name="twitter:image:alt" content="<%= previewAlt %>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
