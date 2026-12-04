@@ -9,7 +9,7 @@
         "seed:admin": "node scripts/seed-admin.js",
         "create:user": "node scripts/create-user.js",
         "backfill:files": "node scripts/backfill-file-data.js",
-        "test:regressions": "node scripts/check-auth-and-tracking.js && node scripts/check-planning.js && node scripts/check-church-directory.js && node scripts/check-reviewer-access.js && node scripts/check-request-deletion.js",
+        "test:regressions": "node scripts/check-auth-and-tracking.js && node scripts/check-planning.js && node scripts/check-church-directory.js && node scripts/check-reviewer-access.js && node scripts/check-request-deletion.js && node scripts/check-upload-security.js && node scripts/check-login-security.js",
         "sync:churches": "node scripts/sync-churches.js"
     },
     "dependencies": {
@@ -26,7 +26,7 @@
         "helmet": "^7.1.0",
         "multer": "^1.4.5-lts.1",
         "mysql2": "^3.11.0",
-        "nodemailer": "^6.10.1",
+        "nodemailer": "^10.6.3",
         "pdfkit": "^0.16.0"
     },
     "devDependencies": {
@@ -35,6 +35,9 @@
     "overrides": {
         "express-mysql-session": {
             "mysql2": "$mysql2"
+        },
+        "csurf": {
+            "cookie": "0.7.2"
         }
     }
 }

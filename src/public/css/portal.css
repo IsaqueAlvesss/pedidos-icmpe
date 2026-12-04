@@ -227,7 +227,7 @@ body.ui-public > div > div > main > .alert {
 .pt-card > p { color: var(--muted); }
 .pt-code { display: grid; gap: 4px; padding: 20px; border-radius: 16px; background: var(--brand); color: #fff; margin: 16px 0; text-align: center; }
 .pt-code span { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #C9D6FF; }
-.pt-code strong { font-family: var(--mono); font-size: clamp(2rem, 8vw, 2.8rem); letter-spacing: 0.04em; line-height: 1.1; }
+.pt-code strong { font-family: var(--mono); font-size: clamp(1rem, 4vw, 2rem); letter-spacing: 0.04em; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
 .pt-code small { color: #C9D6FF; }
 .pt-code.is-secondary { background: var(--bg); color: var(--ink); text-align: left; padding: 14px 16px; }
 .pt-code.is-secondary span, .pt-code.is-secondary small { color: var(--muted); }

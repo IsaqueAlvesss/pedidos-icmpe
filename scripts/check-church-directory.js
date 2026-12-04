@@ -108,6 +108,10 @@ async function main() {
   create(req, res); await uploadPending;
   assert.equal(response.view, 'public/os-success');
   assert.equal(commits, 1);
+  req.files.fotos = Array.from({ length: 10 }, () => ({ mimetype: 'image/png', size: 100 }));
+  create(req, res); await uploadPending;
+  assert.equal(response.view, 'public/os-success', 'Deve aceitar fotos extras');
+  assert.equal(commits, 2);
   const insert = queries.find(q => q.sql.startsWith('INSERT INTO requests'));
   assert.equal(insert.params[8], 'Cabo - PE');
   assert.equal(insert.params[9], 'Capital I - PE');

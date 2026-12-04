@@ -16,13 +16,14 @@ function generateOsProtocol() {
 }
 
 function generatePublicCode() {
-  const rand = crypto.randomInt(1000, 10000);
+  const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
   return `OS-${rand}`;
 }
 
 // Aceita o código com ou sem prefixo e preserva protocolos completos.
 function normalizeOsIdentifier(value) {
   const text = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (/^(?:OS-?)?[A-F0-9]{16}$/.test(text)) return `OS-${text.replace(/^OS-?/, '')}`;
   if (/^\d{3,6}$/.test(text)) return `OS-${text}`;
   if (/^OS\d{3,6}$/.test(text)) return `OS-${text.slice(2)}`;
   return text;

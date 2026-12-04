@@ -62,6 +62,7 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.redirect('/login');
     }
 
+    await new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
     req.session.user = {
       id: user.id,
       username: user.username,
@@ -70,6 +71,7 @@ router.post('/login', authLimiter, async (req, res) => {
       is_active: !!user.is_active
     };
     req.session.justLoggedIn = true;
+    await new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
 
     return res.redirect(redirectByRole(user.role));
   } catch (err) {

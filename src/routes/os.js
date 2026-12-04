@@ -19,7 +19,7 @@ const LEGACY_OS_KIND = ['PRE', 'OS', 'SONORIZACAO'].join('_');
 const OS_KIND_VALUES = [OS_KIND, LEGACY_OS_KIND];
 
 const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'anexos');
-const upload = createUploader(uploadDir, { maxFiles: 4, allowVideo: true });
+const upload = createUploader(uploadDir, { maxFiles: 11, allowVideo: true });
 const complementUpload = createUploader(uploadDir, { maxFiles: 5 });
 
 const needTypes = [
@@ -188,11 +188,11 @@ router.get('/os/igrejas/:code', churchLookupLimiter, async (req, res) => {
 });
 
 router.post('/os', createOsLimiter, (req, res) => {
-  upload.fields([{ name: 'fotos', maxCount: 3 }, { name: 'video', maxCount: 1 }])(req, res, async (err) => {
+  upload.fields([{ name: 'fotos', maxCount: 10 }, { name: 'video', maxCount: 1 }])(req, res, async (err) => {
     if (err) {
       let message = err.message || 'Falha no upload.';
       if (err.code === 'LIMIT_FILE_SIZE') message = 'O vídeo excede 100MB. Grave um trecho mais curto (até 1 minuto).';
-      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') message = 'Envie exatamente 3 fotos e, se quiser, 1 vídeo.';
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') message = 'Envie de 3 a 10 fotos e, se quiser, 1 vídeo.';
       req.flash('error', message);
       return res.redirect('/os/nova');
     }
@@ -200,9 +200,9 @@ router.post('/os', createOsLimiter, (req, res) => {
     const photos = (req.files && req.files.fotos) || [];
     const videos = (req.files && req.files.video) || [];
     const files = [...photos, ...videos];
-    if (photos.length !== 3) {
+    if (photos.length < 3 || photos.length > 10) {
       removeUploadedFiles(files, uploadDir);
-      req.flash('error', 'Envie exatamente 3 fotos para a triagem técnica.');
+      req.flash('error', 'Envie de 3 a 10 fotos para a triagem técnica.');
       return res.redirect('/os/nova');
     }
 

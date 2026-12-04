@@ -304,6 +304,14 @@
   };
 
   const uploadInput = document.getElementById('orcamentos-input');
+  const extraPhotos = document.getElementById('extra-photos');
+  if (extraPhotos) extraPhotos.addEventListener('change', () => {
+    const files = Array.from(extraPhotos.files || []);
+    const invalid = files.length > 7 ? 'Selecione no máximo 7 fotos extras.' : files.some(file => file.size > 10 * 1024 * 1024) ? 'Cada foto pode ter até 10MB.' : '';
+    extraPhotos.setCustomValidity(invalid);
+    document.getElementById('extra-photos-count').textContent = invalid || `${files.length} foto(s) extra(s) selecionada(s).`;
+    if (invalid) extraPhotos.reportValidity();
+  });
   if (uploadInput && preview) {
     let storedFiles = [];
 
