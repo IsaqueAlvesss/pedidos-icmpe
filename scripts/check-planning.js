@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const ejs = require('ejs');
-const { parsePlanning, groupPlanning, attentionReason } = require('../src/utils/planning');
+const { parsePlanning, groupPlanning, attentionReason, filterPlanning } = require('../src/utils/planning');
 const { createPdfBuffer } = (() => {
   require.cache[require.resolve('../src/db')] = { exports: {} };
   return require('../src/utils/dbFiles');
@@ -23,6 +23,13 @@ async function main() {
   assert.deepEqual(groupPlanning(rows, 2027).map(g => g.rows.map(r => r.id)), [[1], [2], [3], [4, 5]]);
   assert.match(attentionReason(rows[0]), /Urgente: Sem som/);
   assert.match(attentionReason({ days_waiting: 30 }), /30 dias/);
+  assert.deepEqual(filterPlanning(rows, 2027, 'first').map(r => r.id), [2]);
+  assert.deepEqual(filterPlanning(rows, 2027, 'second').map(r => r.id), [3]);
+  assert.deepEqual(filterPlanning(rows, 2027, 'urgent').map(r => r.id), [1]);
+  assert.deepEqual(filterPlanning(rows, 2027, 'undefined').map(r => r.id), [4, 5]);
+  const urgentSemester = { ...rows[1], urgent_at: new Date() };
+  assert.equal(filterPlanning([urgentSemester], 2027, 'first').length, 1);
+  assert.throws(() => filterPlanning(rows, 2027, '__proto__'));
 
   const calls = [];
   const db = require('../src/db');
@@ -46,6 +53,13 @@ async function main() {
   assert(!calls[0].params[2].includes('CONCLUIDA'));
   await getRoute({ query: { year: '2027' }, path: '/admin/priorities/pdf' }, res);
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  for (const scope of ['first', 'second', 'urgent', 'undefined']) {
+    await getRoute({ query: { year: '2027', scope }, path: '/admin/priorities' }, res);
+    assert.deepEqual(viewData.rows.map(r => r.id), filterPlanning(rows, 2027, scope).map(r => r.id));
+    await getRoute({ query: { year: '2027', scope }, path: '/admin/priorities/pdf' }, res);
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  }
+  await getRoute({ query: { year: '2027' }, path: '/admin/priorities' }, res);
   await postRoute({ params: { id: '2' }, body: { planning_year: '2027', planning_semester: '1', public_technical_note: 'Prioridade' }, session: { user: { id: 1 } }, flash: () => {} }, res);
   assert(committed);
   assert(calls.some(c => c.sql.startsWith('UPDATE requests') && c.params[0] === 2027));

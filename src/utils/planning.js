@@ -31,4 +31,16 @@ function groupPlanning(rows, year) {
   ];
 }
 
-module.exports = { ACTIVE_APPROVED, parsePlanning, attentionReason, groupPlanning };
+const PRIORITY_SCOPES = {
+  all: 'Ano todo', first: '1º semestre', second: '2º semestre',
+  urgent: 'Urgências', undefined: 'Planejamento a definir'
+};
+function filterPlanning(rows, year, scope) {
+  if (!Object.hasOwn(PRIORITY_SCOPES, scope)) throw new Error('Filtro de prioridades inválido.');
+  if (scope === 'urgent') return rows.filter(r => r.urgent_at);
+  if (scope === 'undefined') return rows.filter(r => (!r.planning_year || Number(r.planning_year) === year) && (!r.planning_year || !r.planning_semester));
+  if (scope === 'first' || scope === 'second') return rows.filter(r => Number(r.planning_year) === year && Number(r.planning_semester) === (scope === 'first' ? 1 : 2));
+  return rows;
+}
+
+module.exports = { ACTIVE_APPROVED, parsePlanning, attentionReason, groupPlanning, PRIORITY_SCOPES, filterPlanning };

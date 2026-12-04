@@ -5,13 +5,14 @@
 </header>
 <form class="d-flex flex-wrap align-items-end gap-2 mb-4" method="get" action="/admin/priorities">
   <div><label for="priority-year" class="form-label">Ano de atendimento</label><input id="priority-year" name="year" type="number" min="2020" max="2100" value="<%= year %>" class="form-control" required></div>
+  <div><label for="priority-selectedScope" class="form-label">Período / tipo de prioridade</label><select id="priority-selectedScope" name="scope" class="form-select"><% Object.entries(scopes).forEach(function([value, label]) { %><option value="<%= value %>" <%= selectedScope === value ? 'selected' : '' %>><%= label %></option><% }) %></select></div>
   <button class="btn btn-primary" type="submit">Consultar</button>
-  <% if (planningOn) { %><a class="btn btn-light" href="/admin/priorities/pdf?year=<%= year %>">Baixar relatório PDF</a><% } %>
+  <% if (planningOn) { %><button class="btn btn-light" type="submit" formaction="/admin/priorities/pdf">Emitir PDF</button><% } %>
 </form>
 <% if (!planningOn) { %>
   <div class="alert alert-info">O planejamento estará disponível após aplicar a migração <code>2026-12-04-planejamento-prioridades.sql</code> no banco.</div>
 <% } else { %>
-  <div class="alert alert-info"><strong><%= rows.length %> pedidos · <%= new Set(rows.map(r => r.church_code)).size %> igrejas</strong><br>Inclui aprovados ainda não concluídos do ano selecionado, sem ano definido e urgências de qualquer ano. Dentro dos grupos, a ordem considera gravidade e pedidos mais antigos. Destaques de atenção: urgência, gravidade alta/crítica, período indefinido ou 30 dias sem atualização.</div>
+  <div class="alert alert-info"><strong><%= scopes[selectedScope] %> · <%= rows.length %> pedidos · <%= new Set(rows.map(r => r.church_code)).size %> igrejas</strong><br><% if (selectedScope === 'all') { %>Inclui o ano selecionado, pedidos sem ano definido e urgências de qualquer ano.<% } else if (selectedScope === 'urgent') { %>Urgências de qualquer ano.<% } else if (selectedScope === 'undefined') { %>Pedidos do ano selecionado ou sem ano, com ano ou semestre ainda a definir.<% } else { %>Atendimento previsto para o <%= scopes[selectedScope] %> de <%= year %>, incluindo urgências desse período.<% } %> Somente aprovados em aberto. Ordem: urgência, gravidade e pedidos mais antigos.</div>
   <% groups.forEach(function(group) { %>
     <section class="card mb-4">
       <div class="card-body">

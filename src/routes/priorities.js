@@ -3,8 +3,8 @@ const pool = require('../db');
 const { requireReviewer } = require('../middleware/auth');
 const { hasColumn } = require('../utils/schemaFeatures');
 const { createPdfBuffer } = require('../utils/dbFiles');
-const { statusLabel } = require('../utils/status');
-const { ACTIVE_APPROVED, parsePlanning, attentionReason, groupPlanning } = require('../utils/planning');
+const { drawPrioritiesPdf } = require('../utils/prioritiesPdf');
+const { ACTIVE_APPROVED, parsePlanning, attentionReason, groupPlanning, PRIORITY_SCOPES, filterPlanning } = require('../utils/planning');
 const router = express.Router();
 
 router.post('/admin/requests/:id/planning', requireReviewer, async (req, res) => {
@@ -34,6 +34,8 @@ router.post('/admin/requests/:id/planning', requireReviewer, async (req, res) =>
 
 router.get(['/admin/priorities', '/admin/priorities/pdf'], requireReviewer, async (req, res) => {
   const year = req.query.year === undefined ? 2027 : Number(req.query.year);
+  const scope = req.query.scope === undefined ? 'all' : String(req.query.scope);
+  if (!Object.hasOwn(PRIORITY_SCOPES, scope)) return res.status(400).send('Filtro de prioridades inválido.');
   if (!Number.isInteger(year) || year < 2020 || year > 2100) return res.status(400).send('Ano inválido.');
   try {
     const planningOn = await hasColumn('requests', 'planning_semester');
@@ -48,34 +50,15 @@ router.get(['/admin/priorities', '/admin/priorities/pdf'], requireReviewer, asyn
         FIELD(r.issue_severity, 'Critica', 'Alta', 'Media', 'Baixa'), r.created_at, r.id`,
       ['OS_SONORIZACAO', 'PRE_OS_SONORIZACAO', ACTIVE_APPROVED, year]);
     }
+    rows = filterPlanning(rows, year, scope);
     const groups = groupPlanning(rows, year);
     if (req.path.endsWith('/pdf')) {
       if (!planningOn) return res.status(409).send('Aplique a atualização do banco para gerar o relatório.');
-      const buffer = await createPdfBuffer(doc => {
-        doc.font('Helvetica-Bold').fontSize(20).fillColor('#2147C6').text('Prioridades de sonorização · ' + year);
-        doc.font('Helvetica').fontSize(10).fillColor('#333333').text('ICM Pernambuco · Aprovados em aberto · ' + rows.length + ' pedidos / ' + new Set(rows.map(r => r.church_code)).size + ' igrejas');
-        doc.text('Urgências de qualquer ano incluídas. Planejamento é previsão de atendimento.');
-        doc.text('Ordem: urgência, gravidade e pedidos mais antigos. Atenção: gravidade alta/crítica, período indefinido ou 30 dias sem atualização.');
-        for (const group of groups) {
-          if (doc.y > 680) doc.addPage();
-          doc.moveDown().font('Helvetica-Bold').fontSize(14).fillColor('#2147C6').text(group.title + ' (' + group.rows.length + ')');
-          if (!group.rows.length) doc.font('Helvetica').fontSize(10).fillColor('#333333').text('Nenhum pedido neste grupo.');
-          for (const row of group.rows) {
-            if (doc.y > 620) doc.addPage();
-            doc.moveDown(0.6).font('Helvetica-Bold').fontSize(11).fillColor('#111111').text(`${row.church_name} · ${row.church_code} · ${row.public_code || row.protocol}`);
-            doc.font('Helvetica').fontSize(10).fillColor('#333333');
-            doc.text(`${row.city} · Polo ${row.district || '-'} · ${statusLabel(row.status)}`);
-            doc.text(`Período: ${row.planning_year || 'Ano a definir'} / ${row.planning_semester ? row.planning_semester + 'º semestre' : 'semestre a definir'}`);
-            doc.text('Atenção: ' + attentionReason(row));
-            if (row.church_needs) doc.text('Necessidade: ' + row.church_needs);
-            if (row.public_technical_note) doc.text('Equipe: ' + row.public_technical_note);
-          }
-        }
-      }, { margin: 42, size: 'A4' });
-      res.attachment(`prioridades-sonorizacao-${year}.pdf`);
+      const buffer = await createPdfBuffer(doc => drawPrioritiesPdf(doc, { year, scope, rows, groups }), { margin: 42, size: 'A4', bufferPages: true });
+      res.attachment(`prioridades-sonorizacao-${year}-${scope}.pdf`);
       return res.send(buffer);
     }
-    return res.render('admin/priorities', { title: 'Prioridades dos pedidos aprovados', year, planningOn, groups, rows, attentionReason });
+    return res.render('admin/priorities', { title: 'Prioridades dos pedidos aprovados', year, selectedScope: scope, scopes: PRIORITY_SCOPES, planningOn, groups, rows, attentionReason });
   } catch (err) {
     console.error(err);
     req.flash('error', 'Erro ao carregar as prioridades.');
