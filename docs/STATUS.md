@@ -1,6 +1,8 @@
 ﻿# STATUS
 
 ## Resumo do sistema
+Publicação em `https://sonorizacaoicmpe.isaquealvess.com`, gerenciada no projeto **Sonorizacao ICM PE** do Dokploy. Origem de produção: `IsaqueAlvesss/pedidos-icmpe`, branch `main`, Compose `./compose.dokploy.yaml`, gatilho `On Push` e Auto Deploy ativado. Ajustes de código precisam de commit e push para chegar ao site. Banco e uploads persistem; migrações de estrutura são tratadas separadamente.
+
 Plataforma ICM Pernambuco para triagem pública de OS Sonorização das ICMs do Nordeste e painel interno de análise COMBENS.
 
 A OS Sonorização funciona como filtro operacional: o pastor registra a necessidade, fotos e dados da igreja sem cadastro; a equipe interna analisa e decide se abre OS oficial no portal do Presbitério/COMBENS.
