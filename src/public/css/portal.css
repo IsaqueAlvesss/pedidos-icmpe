@@ -363,3 +363,5 @@ body.ui-public > div > div > main > .alert {
 .pt-faq-item[open] summary::after { content: '–'; }
 .pt-faq-item p { margin: 0; padding: 0 20px 18px; color: var(--text); line-height: 1.65; }
 .pt-faq-cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 28px 0 10px; }
+.pt-church-confirm { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 20px; font-size: .9rem; line-height: 1.5; cursor: pointer; }
+.pt-church-confirm input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: #2147C6; }

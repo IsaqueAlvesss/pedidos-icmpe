@@ -95,8 +95,12 @@
   const churchLookupResult = document.querySelector('[data-church-result]');
   const churchCard = document.querySelector('[data-church-card]');
   const churchCodeInput = document.getElementById('church_code');
+  const churchConfirmation = document.getElementById('church_confirmed');
   if (churchLookupButton && churchCodeInput && churchCard) {
     let lastCode = '';
+    let filledCode = '';
+    let lookupVersion = 0;
+    let previousCode = churchCodeInput.value.replace(/\D/g, '');
     const setHint = (text) => { if (churchLookupResult) churchLookupResult.textContent = text; };
     const el = (tag, cls, text) => {
       const node = document.createElement(tag);
@@ -108,14 +112,13 @@
       const fields = {
         church_name: church.church_name,
         pastor_name: church.pastor_name,
-        city: church.city,
         district: church.district,
         area: church.area
       };
       Object.entries(fields).forEach(([id, value]) => {
         const input = document.getElementById(id);
-        if (input && value) {
-          input.value = value;
+        if (input) {
+          input.value = value || '';
           input.dispatchEvent(new Event('input', { bubbles: true }));
           input.dispatchEvent(new Event('change', { bubbles: true }));
         }
@@ -124,15 +127,18 @@
     const hideCard = () => { churchCard.hidden = true; churchCard.replaceChildren(); };
 
     const showCard = (church) => {
+      if (churchConfirmation) churchConfirmation.checked = false;
       churchCard.replaceChildren();
       churchCard.classList.remove('is-confirmed');
       churchCard.appendChild(el('span', 'pt-church-kicker', 'Esta é a sua igreja?'));
       const body = el('div', 'pt-church-body');
       const name = el('strong', 'pt-church-name', church.church_name);
-      const code = el('span', 'pt-church-code', 'Código ' + church.church_code + (church.city ? ' · ' + church.city : ''));
+      const code = el('span', 'pt-church-code', 'Código ' + church.church_code);
+      const district = el('span', 'pt-church-pastor', 'Polo: ' + (church.district || 'não informado'));
+      const area = el('span', 'pt-church-pastor', 'Área: ' + (church.area || 'não informada'));
       const pastor = el('span', 'pt-church-pastor');
       pastor.append('Pastor: ', el('b', '', church.pastor_name || 'não informado'));
-      body.append(name, code, pastor);
+      body.append(name, code, district, area, pastor);
       churchCard.appendChild(body);
       if (church.pastor_incompleto) {
         churchCard.appendChild(el('small', 'pt-church-warn', 'O nome do pastor está incompleto na nossa lista. Depois de confirmar, complete no campo "Pastor responsável".'));
@@ -147,18 +153,26 @@
       churchCard.hidden = false;
 
       ok.addEventListener('click', () => {
+        if (churchCodeInput.value.replace(/\D/g, '') !== church.church_code) return;
         fill(church);
+        filledCode = church.church_code;
+        if (churchConfirmation) {
+          churchConfirmation.checked = true;
+          churchConfirmation.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         churchCard.replaceChildren();
         churchCard.classList.add('is-confirmed');
         const done = el('div', 'pt-church-done');
-        done.append(el('strong', '', '✓ ' + church.church_name), el('span', '', 'Pastor ' + (church.pastor_name || '-') + ' · dados preenchidos abaixo'));
+        done.append(el('strong', '', '✓ ' + church.church_name), el('span', '', 'Polo ' + (church.district || '-') + ' · ' + (church.area || '') + ' · Pastor ' + (church.pastor_name || '-') + ' · dados preenchidos abaixo'));
         churchCard.appendChild(done);
-        const missing = ['city', 'district'].find((id) => { const i = document.getElementById(id); return i && !i.value.trim(); });
-        setHint(missing === 'city' ? 'Agora informe a cidade e o polo.' : missing === 'district' ? 'Agora informe o polo da igreja.' : 'Confira os dados preenchidos.');
+        const missing = ['district'].find((id) => { const i = document.getElementById(id); return i && !i.value.trim(); });
+        setHint(missing ? 'Agora informe o polo da igreja.' : 'Dados confirmados. Continue preenchendo seu nome e o pedido.');
         const next = document.getElementById(missing || 'requester_name');
         if (next) next.focus();
       });
       no.addEventListener('click', () => {
+        lastCode = '';
+        if (churchConfirmation) churchConfirmation.checked = false;
         hideCard();
         setHint('Confira o código digitado. Se estiver certo, preencha os dados da igreja manualmente.');
         churchCodeInput.focus();
@@ -174,15 +188,18 @@
         setHint('Informe o código da igreja para buscar.');
         return;
       }
-      if (code === lastCode && !churchCard.hidden) return;
+      if (code === lastCode && (!churchCard.hidden || churchLookupButton.disabled)) return;
+      const version = ++lookupVersion;
       lastCode = code;
       churchLookupButton.disabled = true;
       const originalText = churchLookupButton.textContent;
       churchLookupButton.textContent = 'Buscando…';
       try {
         const response = await fetch('/os/igrejas/' + encodeURIComponent(code));
+        if (version !== lookupVersion || code !== churchCodeInput.value.replace(/\D/g, '')) return;
         if (response.status === 429) { setHint('Muitas buscas seguidas. Aguarde alguns minutos.'); hideCard(); return; }
         const data = await response.json();
+        if (version !== lookupVersion || code !== churchCodeInput.value.replace(/\D/g, '')) return;
         if (!data.found) {
           hideCard();
           setHint('Código não encontrado na lista de igrejas de PE. Confira o número ou preencha os dados manualmente.');
@@ -191,11 +208,14 @@
         setHint('');
         showCard(data.church);
       } catch (err) {
+        if (version !== lookupVersion) return;
         hideCard();
         setHint('Não foi possível buscar a igreja agora. Preencha os dados manualmente.');
       } finally {
-        churchLookupButton.disabled = false;
-        churchLookupButton.textContent = originalText;
+        if (version === lookupVersion) {
+          churchLookupButton.disabled = false;
+          churchLookupButton.textContent = originalText;
+        }
       }
     };
 
@@ -206,8 +226,17 @@
     // códigos de PE têm 6 dígitos: busca sozinho ao completar
     churchCodeInput.addEventListener('input', () => {
       const code = churchCodeInput.value.replace(/\D/g, '');
+      if (code === previousCode) return;
+      previousCode = code;
+      lookupVersion++;
+      hideCard();
+      if (churchConfirmation) churchConfirmation.checked = false;
+      if (filledCode && code !== filledCode) { fill({}); filledCode = ''; }
+      churchLookupButton.disabled = false;
+      churchLookupButton.textContent = 'Buscar';
+      lastCode = '';
       if (code.length === 6 && code !== lastCode) lookup();
-      if (code.length < 6 && !churchCard.classList.contains('is-confirmed')) hideCard();
+      if (code.length < 6) setHint('Digite os 6 números do código da igreja.');
     });
   }
 
@@ -529,6 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const isFilled = (el) => {
     if (el.type === 'radio') return !!form.querySelector(`input[name="${el.name}"]:checked`);
+    if (el.type === 'checkbox') return el.checked;
     if (el.type === 'file') return el.files && el.files.length > 0;
     return String(el.value || '').trim() !== '';
   };

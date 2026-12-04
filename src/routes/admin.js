@@ -4,14 +4,14 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const { drawOsPdf } = require('../utils/osPdf');
 const { drawReportsPdf } = require('../utils/reportsPdf');
-const { findIgreja, IGREJAS_PE } = require('../data/igrejasPE');
+const { findIgreja } = require('../data/igrejasPE');
+const { syncChurchDirectory } = require('../utils/churchDirectory');
 
-// Garante que todas as igrejas da relação oficial estejam no cadastro (só acrescenta as que faltam; nunca sobrescreve edições)
+// Atualiza os campos da relação oficial, preservando contatos, situação e histórico.
 let officialSynced = false;
 async function syncOfficialChurches() {
   if (officialSynced) return;
-  const rows = [...IGREJAS_PE.values()].map((c) => [c.church_code, c.church_name, c.city || null, c.pastor_name || null]);
-  if (rows.length) await pool.query('INSERT IGNORE INTO churches (church_code, church_name, city, pastor_name) VALUES ?', [rows]);
+  await syncChurchDirectory();
   officialSynced = true;
 }
 const { buildMapPoints, regionLabels, groupByRegion } = require('../utils/peCoords');

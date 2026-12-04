@@ -10,8 +10,7 @@ const { logNotification } = require('../utils/notifications');
 const { isValidPhone, normalizePhone } = require('../utils/validation');
 const { formatDateTime, formatCategory, formatPriority } = require('../utils/format');
 const { notifyTeamNewRequest } = require('../utils/mailer');
-const { PE_MUNICIPIOS, normalizeMunicipio } = require('../utils/peMunicipios');
-const { findIgreja } = require('../data/igrejasPE');
+const { findIgreja, resolveChurch, POLOS_PE } = require('../data/igrejasPE');
 const { hasColumn } = require('../utils/schemaFeatures');
 
 const router = express.Router();
@@ -78,7 +77,7 @@ function renderNewOs(res, data = {}) {
     soundStatusOptions,
     issueFrequencyOptions,
     severityOptions,
-    municipios: PE_MUNICIPIOS,
+    polos: POLOS_PE,
     form: data.form || {}
   });
 }
@@ -162,8 +161,7 @@ router.get('/os/igrejas/:code', churchLookupLimiter, async (req, res) => {
     return res.status(400).json({ found: false });
   }
 
-  // 1) relação oficial de igrejas de PE  2) cadastro do sistema (cidade, polo, área)
-  const official = findIgreja(code);
+  // A relação atualizada prevalece sobre dados antigos do cadastro local.
   let saved = null;
   try {
     const [rows] = await pool.query(
@@ -178,20 +176,11 @@ router.get('/os/igrejas/:code', churchLookupLimiter, async (req, res) => {
     console.error(err);
   }
 
-  if (!official && !saved) {
+  const church = resolveChurch(code, saved);
+  if (!church) {
     return res.json({ found: false });
   }
 
-  const church = {
-    church_code: code,
-    // o cadastro do sistema (editado no painel) tem prioridade sobre a lista oficial
-    church_name: (saved && saved.church_name) || official.church_name,
-    pastor_name: (saved && saved.pastor_name) || (official ? official.pastor_name : ''),
-    pastor_incompleto: Boolean(official && official.pastor_incompleto && !(saved && saved.pastor_name)),
-    city: (saved && saved.city) || (official ? official.city : ''),
-    district: saved ? saved.district : '',
-    area: saved ? saved.area : ''
-  };
   return res.json({ found: true, church });
 });
 
@@ -246,7 +235,6 @@ router.post('/os', createOsLimiter, (req, res) => {
         church_name,
         church_code,
         contact,
-        city,
         district,
         sound_need_type,
         current_sound_status,
@@ -260,9 +248,12 @@ router.post('/os', createOsLimiter, (req, res) => {
         description
       } = req.body;
 
-      const area = ''; // campo "Área" saiu do formulário; a coluna segue no banco
+      const churchCode = String(church_code || '').replace(/\D/g, '');
+      const official = findIgreja(churchCode);
+      const area = String(req.body.area || (official && official.area) || '').trim();
       const cleanedContact = normalizePhone(contact);
-      const cityName = normalizeMunicipio(city);
+      // Cidade saiu do formulário; preserva apenas o dado interno já conhecido, sem inferir pelo polo.
+      const cityName = (official && official.city) || '';
       const fillerName = String(req.body.requester_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       const churchNeeds = String(req.body.church_needs || '').trim().slice(0, 2000);
       const hasNeedsColumn = await hasColumn('requests', 'church_needs');
@@ -271,9 +262,8 @@ router.post('/os', createOsLimiter, (req, res) => {
         churchNeeds,
         pastor_name,
         church_name,
-        church_code,
+        churchCode,
         cleanedContact,
-        city,
         district,
         sound_need_type,
         current_sound_status,
@@ -281,6 +271,13 @@ router.post('/os', createOsLimiter, (req, res) => {
         issue_severity,
         description
       ];
+
+      if (req.body.church_confirmed !== 'on') {
+        removeUploadedFiles(files, uploadDir);
+        req.flash('error', 'Confirme os dados da igreja antes de enviar o pedido.');
+        res.locals.csrfToken = req.csrfToken();
+        return renderNewOs(res, { form: req.body });
+      }
 
       if (required.some((value) => !value)) {
         removeUploadedFiles(files, uploadDir);
@@ -319,7 +316,7 @@ router.post('/os', createOsLimiter, (req, res) => {
            ORDER BY created_at DESC
            LIMIT 1
            FOR UPDATE`,
-          [church_code.trim(), ...OS_KIND_VALUES]
+          [churchCode, ...OS_KIND_VALUES]
         );
 
         if (duplicateRows.length > 0) {
@@ -336,14 +333,14 @@ router.post('/os', createOsLimiter, (req, res) => {
            VALUES (?, ?, ?, ?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE
              church_name = VALUES(church_name),
-             city = VALUES(city),
+             city = COALESCE(NULLIF(VALUES(city), ''), city),
              district = VALUES(district),
              area = COALESCE(NULLIF(VALUES(area), ''), area),
              pastor_name = VALUES(pastor_name),
              contact = VALUES(contact),
              is_active = 1`,
           [
-            church_code.trim(),
+            churchCode,
             church_name.trim(),
             cityName,
             district.trim(),
@@ -366,7 +363,7 @@ router.post('/os', createOsLimiter, (req, res) => {
             fillerName,
             pastor_name.trim(),
             church_name.trim(),
-            church_code.trim(),
+            churchCode,
             cleanedContact,
             cityName,
             district.trim(),

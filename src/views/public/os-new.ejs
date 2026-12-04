@@ -58,7 +58,7 @@
             <input type="text" id="church_code" name="church_code" inputmode="numeric" value="<%= form.church_code || '' %>" placeholder="Ex.: 150071" autocomplete="off" required>
             <button class="pt-btn-ghost" type="button" data-church-lookup>Buscar</button>
           </div>
-          <small data-church-result>Digite o código e toque em Buscar: o nome da igreja e do pastor aparecem para você confirmar.</small>
+          <small data-church-result>Digite os 6 números do código: vamos buscar a igreja, o polo, a área e o pastor para você confirmar.</small>
           <div class="pt-church-card" data-church-card hidden aria-live="polite"></div>
         </div>
 
@@ -68,15 +68,15 @@
             <input type="text" id="church_name" name="church_name" value="<%= form.church_name || '' %>" placeholder="Ex.: ICM Caruaru - Centro" required>
           </div>
           <div class="pt-field">
-            <label for="city">Cidade</label>
-            <input type="text" id="city" name="city" value="<%= form.city || '' %>" placeholder="Comece a digitar: Caruaru" list="pe-municipios" autocomplete="off" required>
-            <datalist id="pe-municipios"><% (typeof municipios !== 'undefined' ? municipios : []).forEach(function(m) { %><option value="<%= m %>"><% }) %></datalist>
+            <label for="district">Polo</label>
+            <input type="text" id="district" name="district" value="<%= form.district || '' %>" placeholder="Ex.: Boa Viagem - PE" list="pe-polos" autocomplete="off" required>
+            <datalist id="pe-polos"><% polos.forEach(function(polo) { %><option value="<%= polo %>"><% }) %></datalist>
           </div>
         </div>
 
         <div class="pt-field">
-          <label for="district">Polo</label>
-          <input type="text" id="district" name="district" value="<%= form.district || '' %>" placeholder="Ex.: Polo Recife Sul" required>
+          <label for="area">Área</label>
+          <input type="text" id="area" name="area" value="<%= form.area || '' %>" placeholder="Preenchida ao confirmar a igreja">
         </div>
 
         <div class="pt-row">
@@ -91,6 +91,10 @@
           </div>
         </div>
 
+        <label class="pt-church-confirm">
+          <input type="checkbox" id="church_confirmed" name="church_confirmed" <%= form.church_confirmed === 'on' ? 'checked' : '' %> required>
+          <span>Confirmo o código, a igreja, o polo, a área e o pastor informados acima.</span>
+        </label>
         <div class="pt-field">
           <label for="requester_name">Seu nome (quem está preenchendo)</label>
           <input type="text" id="requester_name" name="requester_name" value="<%= form.requester_name || '' %>" placeholder="Ex.: Irmão Carlos, sonoplasta" autocomplete="name" maxlength="120" required>

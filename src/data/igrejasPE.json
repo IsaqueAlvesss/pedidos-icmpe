@@ -1,0 +1,783 @@
+{
+    "source":  "igrejas_pernambuco_portal.csv",
+    "updated_at":  "2026-12-04",
+    "churches":  [
+                     {
+                         "church_code":  "150005",
+                         "church_name":  "AFOGADOS",
+                         "pastor_name":  "JEISEL FERREIRA DE LIMA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150083",
+                         "church_name":  "AGRESTINA - CENTRO",
+                         "pastor_name":  "VALDIR BALBINO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150109",
+                         "church_name":  "ALIANÇA",
+                         "pastor_name":  "IRANILDO FERREIRA DE LIMA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150130",
+                         "church_name":  "ALTINHO - CENTRO",
+                         "pastor_name":  "VALDIR BALBINO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150148",
+                         "church_name":  "ALTO DA COLINA",
+                         "pastor_name":  "SERGIO ANDRE DA SILVA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150054",
+                         "church_name":  "AREIAS",
+                         "pastor_name":  "ALEXANDRE JORGE LEITE DE LUNA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150128",
+                         "church_name":  "BARRA DE GUABIRABA",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150032",
+                         "church_name":  "BARRA DE JANGADA",
+                         "pastor_name":  "JESINIEL ALEXANDRE DA SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150102",
+                         "church_name":  "BELO JARDIM",
+                         "pastor_name":  "GIL BRAZ FIGUEIREDO NETO",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150002",
+                         "church_name":  "BELÉM DE MARIA",
+                         "pastor_name":  "MANOEL JOSÉ DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150015",
+                         "church_name":  "BEZERROS - CENTRO",
+                         "pastor_name":  "JOSEILDO ALVES DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150018",
+                         "church_name":  "BOA VIAGEM",
+                         "pastor_name":  "VICTOR DANILO DE AZEVEDO SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150065",
+                         "church_name":  "BOA VISTA - BONITO",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150001",
+                         "church_name":  "BOA VISTA / ARCOVERDE",
+                         "pastor_name":  "LEONARDO DE MORAIS DA SILVA",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150030",
+                         "church_name":  "BOA VISTA / GARANHUNS",
+                         "pastor_name":  "JOSÉ MARQUES MELO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150044",
+                         "church_name":  "BOA VISTA I",
+                         "pastor_name":  "EDILSON LOPES DE MELO",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150017",
+                         "church_name":  "BOA VISTA II",
+                         "pastor_name":  "SALVIO JOSE DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150137",
+                         "church_name":  "BOM CONSELHO - CENTRO",
+                         "pastor_name":  "JOSÉ MARQUES MELO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150019",
+                         "church_name":  "BONGI",
+                         "pastor_name":  "FÁBIO SOUZA DA SILVA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150036",
+                         "church_name":  "BONITO - JOAQUIM NABUCO",
+                         "pastor_name":  "CÍCERO DE BARROS DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150047",
+                         "church_name":  "CABO DE SANTO AGOSTINHO",
+                         "pastor_name":  "JADSON JOSÉ GUIMARÃES DIAS",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150066",
+                         "church_name":  "CAIUCÁ",
+                         "pastor_name":  "VALTER NOGUEIRA DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150049",
+                         "church_name":  "CAJÁ/VITÓRIA",
+                         "pastor_name":  "REGINILSON ELIAS DE SANTANA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150058",
+                         "church_name":  "CANDEIAS",
+                         "pastor_name":  "JESINIEL ALEXANDRE DA SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150129",
+                         "church_name":  "CANHOTINHO",
+                         "pastor_name":  "JOSÉ MARIA DE OLIVEIRA",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150008",
+                         "church_name":  "CARAÍBAS / ARCOVERDE",
+                         "pastor_name":  "REGIVALDO ELIAS DE SANTANA",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150099",
+                         "church_name":  "CARPINA",
+                         "pastor_name":  "SERGIO ANDRE DA SILVA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150126",
+                         "church_name":  "CATENDE - CENTRO",
+                         "pastor_name":  "LENILSON ABILIO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150020",
+                         "church_name":  "CAVALEIRO",
+                         "pastor_name":  "SERGIO ANDRE DA SILVA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150149",
+                         "church_name":  "CIDADE ALTA",
+                         "pastor_name":  "MARCONE FRANCISCO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150140",
+                         "church_name":  "CIDADE GARAPU",
+                         "pastor_name":  "JADSON JOSÉ GUIMARÃES DIAS",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150087",
+                         "church_name":  "CIDADE JARDIM",
+                         "pastor_name":  "LENILSON ABILIO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150026",
+                         "church_name":  "COHAB - CABO",
+                         "pastor_name":  "EVILÁSIO DA SILVA SALES",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150051",
+                         "church_name":  "COHAB III",
+                         "pastor_name":  "MARCONE FRANCISCO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150064",
+                         "church_name":  "COQUEIRAL",
+                         "pastor_name":  "ESMERALDO ALVES DOS SANTOS",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150053",
+                         "church_name":  "CORDEIRO",
+                         "pastor_name":  "MYRON CORDEIRO CAVALCANTI",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150057",
+                         "church_name":  "CUPIRA I",
+                         "pastor_name":  "VALDIR BALBINO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150081",
+                         "church_name":  "CUPIRA II",
+                         "pastor_name":  "MANOEL JOSÉ DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150067",
+                         "church_name":  "CURADO II",
+                         "pastor_name":  "REGINILSON ELIAS DE SANTANA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150031",
+                         "church_name":  "CURADO IV",
+                         "pastor_name":  "REGINILSON ELIAS DE SANTANA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150080",
+                         "church_name":  "CURADO IV",
+                         "pastor_name":  "REGINILSON ELIAS DE SANTANA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150006",
+                         "church_name":  "CUSTÓDIA - CENTRO",
+                         "pastor_name":  "EDUARDO DE LUCENA ALBUQUERQUE",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150023",
+                         "church_name":  "ENGENHO DO MEIO",
+                         "pastor_name":  "MYRON CORDEIRO CAVALCANTI",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150045",
+                         "church_name":  "GOIANA",
+                         "pastor_name":  "IRANILDO FERREIRA DE LIMA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150070",
+                         "church_name":  "GRANDE RECIFE",
+                         "pastor_name":  "JEISEL FERREIRA DE LIMA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150154",
+                         "church_name":  "GRAVATÁ - 15 DE NOVEMBRO",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150055",
+                         "church_name":  "GRAVATÁ - CENTRO",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150101",
+                         "church_name":  "GRAVATÁ - CRUZEIRO",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150007",
+                         "church_name":  "HELIÓPOLIS / GARANHUNS",
+                         "pastor_name":  "JOÃO CARLOS MONTEIRO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150089",
+                         "church_name":  "IBURA UR - 05",
+                         "pastor_name":  "JESINIEL ALEXANDRE DA SILVA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150123",
+                         "church_name":  "ILHA DE ITAMARACÁ",
+                         "pastor_name":  "JOÃO CARLOS TEIXEIRA DE MELO",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150142",
+                         "church_name":  "INOCOOP",
+                         "pastor_name":  "LENILSON ABILIO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150056",
+                         "church_name":  "IPSEP",
+                         "pastor_name":  "GILBERTO SEVERINO DA SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150078",
+                         "church_name":  "JANGA",
+                         "pastor_name":  "JOÃO CARLOS TEIXEIRA DE MELO",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150012",
+                         "church_name":  "JARDIM ATLÂNTICO",
+                         "pastor_name":  "VALMIR DOS SANTOS SILVA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150063",
+                         "church_name":  "JARDIM BRASIL II",
+                         "pastor_name":  "FREDERICO DE MORAES BEZERRA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150052",
+                         "church_name":  "JARDIM PANORAMA",
+                         "pastor_name":  "EDILSON LOPES DE MELO",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150084",
+                         "church_name":  "JARDIM PIEDADE",
+                         "pastor_name":  "FELIPE JOSE SALOMÃO DE ALBUQUERQUE MELO",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150010",
+                         "church_name":  "JARDIM SÃO PAULO",
+                         "pastor_name":  "JOSÉ ROBSON DIAS",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150143",
+                         "church_name":  "JK",
+                         "pastor_name":  "REGIVALDO ELIAS DE SANTANA",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150166",
+                         "church_name":  "JORDÃO - DEZOITO DE ABRIL",
+                         "pastor_name":  "GILBERTO SEVERINO DA SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150122",
+                         "church_name":  "JOSÉ CARLOS DE OLIVEIRA",
+                         "pastor_name":  "SILAS DA SILVA ALVES",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150158",
+                         "church_name":  "JOÃO MOTA - SÃO NICOLAU",
+                         "pastor_name":  "VALTER NOGUEIRA DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150048",
+                         "church_name":  "JUPI - CENTRO",
+                         "pastor_name":  "IVANILDO VIANA DE MELO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150061",
+                         "church_name":  "LACERDÓPOLIS / GARANHUNS",
+                         "pastor_name":  "JOÃO CARLOS MONTEIRO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150159",
+                         "church_name":  "LAGOA DOS GATOS",
+                         "pastor_name":  "VALDIR BALBINO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150072",
+                         "church_name":  "LAJEDO - CENTRO",
+                         "pastor_name":  "IVANILDO VIANA DE MELO",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150024",
+                         "church_name":  "LOTEAMENTO JARDIM RIO DOCE",
+                         "pastor_name":  "MARCOS ANTONIO SOUZA LIMA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150141",
+                         "church_name":  "MANOEL SHEL - GARANHUNS",
+                         "pastor_name":  "LUCIO FLAVIO DA COSTA LIRA",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150033",
+                         "church_name":  "MARANGUAPE",
+                         "pastor_name":  "EDIVALDO MARTINS PAIVA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150139",
+                         "church_name":  "MARCO FREIRE",
+                         "pastor_name":  "ADERSON BOMFIM DE QUEIROZ",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150151",
+                         "church_name":  "MARIA AUXILIADORA - ARISTIDES",
+                         "pastor_name":  "SALVIO JOSE DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150041",
+                         "church_name":  "MASSANGANA",
+                         "pastor_name":  "JOEL CARNEIRO DE SOUZA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150028",
+                         "church_name":  "MAURÍCIO DE NASSAU",
+                         "pastor_name":  "JOSEILDO ALVES DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150146",
+                         "church_name":  "MILITINA - DIONÍZIO BARROS",
+                         "pastor_name":  "SILVANO SILVA DE LIMA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150082",
+                         "church_name":  "MORENO",
+                         "pastor_name":  "REGINILSON ELIAS DE SANTANA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150131",
+                         "church_name":  "PALMARES",
+                         "pastor_name":  "LENILSON ABILIO DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150071",
+                         "church_name":  "PANELAS - CENTRO",
+                         "pastor_name":  "MANOEL JOSÉ DA SILVA",
+                         "district":  "MATA SUL - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150135",
+                         "church_name":  "PESQUEIRA - CENTRO",
+                         "pastor_name":  "LEONARDO DE MORAIS DA SILVA",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150003",
+                         "church_name":  "PETRÓPOLIS",
+                         "pastor_name":  "MARCONE FRANCISCO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150060",
+                         "church_name":  "PINA",
+                         "pastor_name":  "VICTOR DANILO DE AZEVEDO SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150077",
+                         "church_name":  "PONTAS DE PEDRA",
+                         "pastor_name":  "IRANILDO FERREIRA DE LIMA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150022",
+                         "church_name":  "PONTE DOS CARVALHOS",
+                         "pastor_name":  "CARLOS DE ALBUQUERQUE DE MELO NETO",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150153",
+                         "church_name":  "PRAIA DE GAIBU",
+                         "pastor_name":  "ISRAEL ALVES AFONSO FERREIRA",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150167",
+                         "church_name":  "PÃO DE AÇÚCAR",
+                         "pastor_name":  "PAULO ROBERTO LIMA DE SOUSA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150134",
+                         "church_name":  "QUIPAPÁ - CENTRO",
+                         "pastor_name":  "JOSÉ MARIA DE OLIVEIRA",
+                         "district":  "GARANHUNS - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150165",
+                         "church_name":  "REDENCAO - CUSTODIA",
+                         "pastor_name":  "EDUARDO DE LUCENA ALBUQUERQUE",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150027",
+                         "church_name":  "RIACHO DAS ALMAS",
+                         "pastor_name":  "JOSEILDO PEREIRA DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150025",
+                         "church_name":  "RIO DOCE",
+                         "pastor_name":  "VALMIR DOS SANTOS SILVA",
+                         "district":  "OLINDA - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150157",
+                         "church_name":  "ROSADO MAIA",
+                         "pastor_name":  "JOSEILDO ALVES DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150039",
+                         "church_name":  "ROSARINHO",
+                         "pastor_name":  "FREDERICO DE MORAES BEZERRA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150029",
+                         "church_name":  "SANTA CRUZ DO CAPIBARIBE",
+                         "pastor_name":  "PAULO ROBERTO LIMA DE SOUSA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150120",
+                         "church_name":  "SANTA ROSA I",
+                         "pastor_name":  "SALVIO JOSE DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150132",
+                         "church_name":  "SANTA ROSA II",
+                         "pastor_name":  "SALVIO JOSE DA SILVA",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150059",
+                         "church_name":  "SETÚBAL",
+                         "pastor_name":  "VICTOR DANILO DE AZEVEDO SILVA",
+                         "district":  "BOA VIAGEM - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150124",
+                         "church_name":  "SEVERINO AFONSO",
+                         "pastor_name":  "EDILSON LOPES DE MELO",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150004",
+                         "church_name":  "SURUBIM",
+                         "pastor_name":  "PAULO ROBERTO LIMA DE SOUSA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150155",
+                         "church_name":  "SÃO CAETANO - CENTRO",
+                         "pastor_name":  "MARCONE FRANCISCO DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150034",
+                         "church_name":  "SÃO CRISTÓVÃO - ARCOVERDE",
+                         "pastor_name":  "GIL BRAZ FIGUEIREDO NETO",
+                         "district":  "SERTÃO - PE",
+                         "area":  "INTERIOR I - PE"
+                     },
+                     {
+                         "church_code":  "150046",
+                         "church_name":  "SÃO LOURENÇO DA MATA",
+                         "pastor_name":  "SERGIO ANDRE DA SILVA",
+                         "district":  "CURADO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150112",
+                         "church_name":  "TORITAMA - CENTRO",
+                         "pastor_name":  "PAULO ROBERTO LIMA DE SOUSA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150043",
+                         "church_name":  "VASSOURAL",
+                         "pastor_name":  "EDILSON LOPES DE MELO",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150138",
+                         "church_name":  "VELOSO BONITO",
+                         "pastor_name":  "CÍCERO DE BARROS DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150164",
+                         "church_name":  "VILA AMEIXAS",
+                         "pastor_name":  "JOSEILDO PEREIRA DA SILVA",
+                         "district":  "PETRÓPOLIS - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150152",
+                         "church_name":  "VILA ANDORINHA - ESPERANÇA",
+                         "pastor_name":  "EDILSON LOPES DE MELO",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150110",
+                         "church_name":  "VILA DA COHAB",
+                         "pastor_name":  "CARLOS JOSÉ FERREIRA DA SILVA",
+                         "district":  "BONITO - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150062",
+                         "church_name":  "VILA DOS BANCÁRIOS",
+                         "pastor_name":  "JOSÉ ROBSON DIAS",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     },
+                     {
+                         "church_code":  "150040",
+                         "church_name":  "VILA KENNEDY",
+                         "pastor_name":  "SILAS DA SILVA ALVES",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150163",
+                         "church_name":  "VILA MURICI",
+                         "pastor_name":  "SILAS DA SILVA ALVES",
+                         "district":  "BOA VISTA - PE",
+                         "area":  "INTERIOR II - PE"
+                     },
+                     {
+                         "church_code":  "150168",
+                         "church_name":  "VILA NOVA - SIRINHAÉM",
+                         "pastor_name":  "EVILÁSIO DA SILVA SALES",
+                         "district":  "CABO - PE",
+                         "area":  "CAPITAL I - PE"
+                     },
+                     {
+                         "church_code":  "150098",
+                         "church_name":  "VÁRZEA",
+                         "pastor_name":  "JOSÉ ALMIR LIMA DE SOUSA",
+                         "district":  "AFOGADOS - PE",
+                         "area":  "CAPITAL II - PE"
+                     }
+                 ]
+}
