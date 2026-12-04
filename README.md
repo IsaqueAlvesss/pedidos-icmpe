@@ -1,24 +1,42 @@
-# Pedidos ICM PE
+﻿# OS Sonorização ICM PE
 
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.x-111111?style=for-the-badge&logo=express&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8%2B-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
 ![EJS](https://img.shields.io/badge/EJS-Server%20Rendered-B4CA65?style=for-the-badge)
 
-Sistema web para gerenciamento de solicitações de materiais, com cadastro de membros, envio obrigatório de orçamentos, revisão administrativa, catalogação e relatórios em PDF.
+Sistema web para abertura, triagem e acompanhamento de **OS Sonorização** das ICMs do Nordeste. O pastor abre a OS pelo portal público, envia dados da igreja e fotos técnicas; a equipe interna analisa, solicita ajustes quando necessário e registra o código oficial OS/COMBENS.
 
-Este projeto foi desenvolvido como uma aplicação full-stack server-rendered, com foco em fluxo real de aprovação, segurança básica de formulários e uma interface administrativa objetiva para uso operacional.
+A proposta é concentrar as demandas em um único portal, reduzindo pedidos por WhatsApp e organizando o fluxo antes da abertura oficial no portal do Presbitério/COMBENS.
 
 ## Destaques
 
-- Autenticação por sessão com perfis `membro`, `revisor` e `admin`
-- Cadastro público de membros com aprovação manual
-- Criação de solicitações com 3 orçamentos obrigatórios
+- Formulário público de OS Sonorização sem cadastro
+- Experiência guiada para pessoas leigas, com passos visuais e textos de ajuda
+- Abertura da OS com exatamente 3 fotos obrigatórias da igreja/material/problema
+- Acompanhamento público por protocolo/código curto + telefone
+- Cadastro automático e busca de igrejas pelo código
+- Resposta pública do pastor quando a equipe solicita ajustes
+- Bloqueio de OS duplicada aberta para a mesma igreja
+- Gestão interna de igrejas por código, polo, área e pastor
+- Registro interno de parecer técnico, pedido de ajustes e código OS/COMBENS
+- Orçamentos internos por OS para montar o pacote de abertura COMBENS
+- PDF “Pacote COMBENS” com dados da OS, evidências e orçamentos
+- Checklist técnico persistente, anexos internos e PDF individual da OS
+- Checklist obrigatório antes de aprovar para COMBENS
+- Links manuais de WhatsApp com mensagem pronta e logs preparados para integração futura
+- SLA/tempo parado, ranking de igrejas e exportação CSV compatível com Excel
+- Templates rápidos de parecer e pedido de ajustes
+- Painel administrativo em formato de centro de operação
+- Painel administrativo com guia rápido e próximo passo recomendado por OS
+- Tela de análise da OS com resumo essencial, dados recolhíveis e ações guiadas
+- Central de notificações com envio manual por WhatsApp
+- Tela de auditoria para rastrear ações do sistema
+- Painel administrativo para `revisor` e `admin`
+- Cadastro interno de usuários com aprovação manual
 - Upload protegido com validação de tipo e tamanho de arquivo
-- Painel administrativo com revisão, aprovação e recusa
-- Geração automática de código de catálogo
-- Catálogo de solicitações aprovadas
-- Relatórios com filtros e exportação em PDF
+- Imagens, PDFs de orçamento/anexos e PDFs gerados salvos também no MySQL
+- Relatórios com filtros e exportação em PDF premium para controle operacional
 - Logs de auditoria para ações importantes
 - Interface EJS server-rendered, simples de hospedar e manter
 
@@ -34,15 +52,21 @@ Este projeto foi desenvolvido como uma aplicação full-stack server-rendered, c
 | Segurança | helmet, csurf, cookie httpOnly |
 | PDF | PDFKit |
 
-## Fluxo Principal
+## Fluxo Principal - OS Sonorização
 
-1. O membro cria uma conta e aguarda aprovação.
-2. Admin ou revisor aprova o usuário.
-3. O membro cria uma solicitação e envia no mínimo 3 orçamentos.
-4. O revisor/admin analisa a solicitação.
-5. A solicitação pode ser aprovada ou recusada.
-6. Ao aprovar, o sistema gera um código de catálogo.
-7. Admin acompanha catálogo e relatórios.
+1. O pastor acessa `/os/nova` ou a página inicial do sistema.
+2. Preenche dados da igreja, pastor, contato, polo, área e necessidade de som.
+3. Anexa exatamente 3 fotos obrigatórias: igreja/ambiente, material/equipamento e problema/defeito.
+4. O sistema gera um protocolo interno no formato `OS-AAAA-...`.
+5. O sistema também gera um código público curto no formato `OS-1234` para acompanhamento.
+6. O sistema bloqueia nova OS se já houver uma OS aberta para a mesma igreja.
+7. A equipe interna acessa o painel admin/revisor, analisa as fotos, salva checklist e registra parecer.
+8. A equipe interna cadastra os orçamentos obtidos para aquela OS, com fornecedor, valor, descrição, arquivo e orçamento recomendado.
+9. O sistema gera o PDF “Pacote COMBENS” com dados da OS, evidências e orçamentos para apoiar a abertura no portal do Presbitério.
+10. Para aprovar para COMBENS, o checklist técnico precisa estar completo.
+11. A equipe pode pedir ajustes; nesse caso, o pastor responde pelo próprio portal com mensagem e anexos complementares.
+12. A equipe aprova para COMBENS, marca envio ao Presbitério, registra o código oficial OS/COMBENS, conclui ou indefere.
+13. O pastor acompanha em `/os/acompanhar` usando protocolo ou código curto + telefone.
 
 ## Estrutura
 
@@ -51,21 +75,28 @@ src/
   app.js                 # Bootstrap do Express
   db.js                  # Pool MySQL
   middleware/            # Autenticação e upload
-  routes/                # Rotas de auth, usuário, admin e arquivos
+  routes/                # Rotas de auth, usuário, admin, OS e arquivos
   utils/                 # Formatação, validações e helpers
   views/                 # Templates EJS
   public/                # CSS e JS do frontend
-scripts/                 # Scripts de seed e criação de usuário
+scripts/
+  migrations/            # Migrações manuais para banco existente
+  seed-admin.js          # Seed do admin inicial
+  create-user.js         # Criação manual de usuários
 docs/                    # Planos, histórico e status do projeto
 schema.sql               # Estrutura do banco MySQL
 ```
+
+## Publicação pelo GitHub
+
+Repositório `IsaqueAlvesss/pedidos-icmpe`, branch `main`, arquivo `compose.dokploy.yaml`. O código enviado por commit e push é reconstruído na VPS quando o Auto Deploy está configurado. Consulte [a operação da VPS](deploy/README.md). Banco e uploads persistem entre publicações; mudanças de estrutura do banco precisam de migrações próprias.
 
 ## Como Rodar Localmente
 
 Requisitos:
 
 - Node.js 18+
-- MySQL 8+
+- MySQL 8+ ou MariaDB compatível
 
 Instale as dependências:
 
@@ -117,6 +148,74 @@ Acesse:
 http://localhost:3000
 ```
 
+Para acesso interno da equipe:
+
+```text
+http://localhost:3000/login
+```
+
+## Rotas Principais
+
+```text
+GET  /os/nova             Formulário público de OS Sonorização
+POST /os                  Cria OS Sonorização
+GET  /os/igrejas/:code    Consulta pública de igreja por código
+GET  /os/acompanhar       Acompanhamento público
+POST /os/acompanhar       Consulta por protocolo/código curto + telefone
+POST /os/acompanhar/responder
+                           Resposta pública a pedido de ajustes
+GET  /admin/dashboard     Dashboard admin/revisor
+GET  /admin/requests      Fila de OS Sonorização
+GET  /admin/requests/:id  Análise, parecer e COMBENS
+GET  /admin/requests/:id/pdf
+                           PDF individual da OS
+GET  /admin/requests/:id/combens-package
+                           PDF do pacote COMBENS com orçamentos
+POST /admin/requests/:id/combens-budgets
+                           Cadastra orçamento interno COMBENS
+POST /admin/requests/:id/combens-budgets/:budgetId/recommend
+                           Marca orçamento recomendado
+POST /admin/requests/:id/combens-budgets/:budgetId/delete
+                           Remove orçamento interno COMBENS
+POST /admin/requests/:id/attachments
+                           Observações/anexos internos
+GET  /admin/churches       Gestão interna de igrejas
+POST /admin/churches       Cria/atualiza igreja
+GET  /admin/notifications  Central de notificações
+POST /admin/notifications/:id/mark-sent
+                           Marca notificação como enviada manualmente
+GET  /admin/audit          Auditoria administrativa
+GET  /admin/reports       Relatórios administrativos
+GET  /admin/reports/csv   Exportação CSV compatível com Excel
+```
+
+## Migração Para Banco Existente
+
+Se o banco já existe, rode as migrações abaixo no phpMyAdmin ou cliente MySQL:
+
+```text
+scripts/migrations/2026-06-23-os-sonorizacao-base.sql
+scripts/migrations/2026-06-23-os-sonorizacao-principal.sql
+scripts/migrations/2026-06-23-melhorias-operacionais-os.sql
+scripts/migrations/2026-06-24-evolucao-completa-os-sonorizacao.sql
+scripts/migrations/2026-06-24-arquivos-no-banco.sql
+scripts/migrations/2026-06-24-orcamentos-combens-os.sql
+```
+
+A primeira adiciona os campos operacionais da OS. A segunda padroniza o fluxo para `OS_SONORIZACAO`.
+A terceira adiciona código público, cadastro de igrejas, respostas do pastor, checklist, logs de notificação e histórico operacional.
+A quarta adiciona gravidade, link de vídeo/evidência, contato/status de igrejas e campos de notificação.
+A quinta adiciona armazenamento binário dos arquivos no banco e a tabela de PDFs gerados.
+A sexta adiciona orçamentos internos COMBENS, os status `ORCAMENTANDO` e `PRONTA_PARA_COMBENS`, e o PDF `combens_package_pdf`.
+
+Para copiar arquivos antigos do disco para o banco:
+
+```bash
+npm run backfill:files
+```
+
+Observação: como os arquivos passam a ser gravados em `LONGBLOB`, confirme se o MySQL permite pacotes maiores que o limite de upload usado pelo sistema. Em produção, ajuste `max_allowed_packet` se necessário.
+
 ## Scripts
 
 ```bash
@@ -143,6 +242,12 @@ npm run create:user -- joao "Joao Silva" senha123 membro
 
 Cria usuários manualmente com role `membro`, `revisor` ou `admin`.
 
+```bash
+npm run backfill:files
+```
+
+Preenche `request_files.file_data` com arquivos já existentes em `uploads/orcamentos` e `uploads/anexos`.
+
 ## Acessos Iniciais
 
 Depois de executar `npm run seed:admin`, o sistema cria:
@@ -155,8 +260,6 @@ Senha: admin123
 Troque essa senha antes de usar em qualquer ambiente público.
 
 ## Segurança
-
-O projeto aplica medidas essenciais para um sistema administrativo:
 
 - Senhas com hash usando `bcrypt`
 - Sessões persistidas no MySQL
@@ -188,24 +291,21 @@ Em VPS, uma opção simples é usar `pm2`:
 ```bash
 npm install --production
 npm install -g pm2
-pm2 start src/app.js --name pedidos-icmpe
+pm2 start src/app.js --name os-sonorizacao-icmpe
 pm2 save
 ```
 
 Depois, configure Nginx ou Apache como reverse proxy para a porta definida em `APP_PORT`.
 
-## Observações Para Portfólio
 
-Este repositório demonstra:
 
-- Modelagem relacional com MySQL
-- Rotas separadas por responsabilidade
-- Controle de acesso por perfil
-- Validação de formulários e arquivos
-- Interface administrativa server-rendered
-- Exportação de relatórios em PDF
-- Organização de documentação técnica em `docs/`
 
-## Licença
+## Planejamento de prioridades (dezembro de 2026)
 
-Projeto publicado para fins de estudo e portfólio. Ajuste a licença conforme a finalidade de uso.
+Na análise do pedido, a equipe pode salvar ano, semestre e uma mensagem pública de até 4.000 caracteres. O período e a mensagem aparecem no acompanhamento do pastor; as notas internas continuam separadas.
+
+A aba **Prioridades** reúne OS de sonorização aprovadas ainda não concluídas: urgências de qualquer ano, 1º semestre, 2º semestre e planejamento a definir. O filtro inicia em 2027. O relatório PDF usa o mesmo recorte e destaca urgências, gravidade alta/crítica, planejamento indefinido e pedidos sem atualização há 30 dias. O planejamento é uma previsão, não uma data garantida.
+
+Para bancos existentes, aplique uma vez `scripts/migrations/2026-12-04-planejamento-prioridades.sql` após as migrações anteriores (incluindo necessidade da igreja). Nenhuma migração é executada automaticamente.
+
+Na seção Fotos da OS, **Baixar foto** salva o arquivo original para anexar ao COMBENS; abrir/ampliar a foto continua disponível. Os downloads exigem acesso autorizado.

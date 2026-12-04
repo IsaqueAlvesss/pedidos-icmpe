@@ -1,0 +1,100 @@
+﻿<%- include('../partials/layout-top') %>
+
+<%
+  // 5 passos visíveis; "aguardando pastor" fica no passo de análise
+  const steps = ['Recebido', 'Em análise', 'Aprovado', 'No COMBENS', 'Concluído'];
+  const flowIdx = request ? flowIndex(request.status) : -1;
+  const stepIdx = flowIdx <= 1 ? flowIdx : (flowIdx === 2 ? 1 : flowIdx - 1);
+  const rejected = request && request.status === 'RECUSADO';
+  const waiting = request && request.status === 'NECESSITA_AJUSTES';
+  const tone = rejected ? 'is-rejected' : waiting ? 'is-waiting' : (request && request.status === 'CONCLUIDA') ? 'is-done' : '';
+  const progress = steps.length > 1 && stepIdx >= 0 ? Math.round((stepIdx / (steps.length - 1)) * 100) : 0;
+%>
+
+<div class="os-portal pt">
+  <%- include('../partials/portal-hero', {
+    heroActive: 'track',
+    heroKicker: 'Acompanhar pedido',
+    heroTitle: 'Em que pé está<br>o pedido da igreja?',
+    heroLead: 'Digite o código que você recebeu ao enviar o pedido (ex.: OS-1234).'
+  }) %>
+
+  <main class="os-page">
+    <section class="os-card">
+      <form class="os-form pt-track-form" method="post" action="/os/acompanhar">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="os-field">
+          <label for="track-code">Código do pedido</label>
+          <input id="track-code" type="text" name="protocol" class="form-control" placeholder="OS-1234" autocomplete="off" autocapitalize="characters" value="<%= request ? (request.public_code || request.protocol) : '' %>" required>
+        </div>
+        <button class="btn btn-primary" type="submit">Consultar</button>
+      </form>
+    </section>
+
+    <% if (request) { %>
+      <section class="pt-result <%= tone %>">
+        <header class="pt-result-head">
+          <span class="pt-result-church"><%= request.church_name %></span>
+          <span class="pt-result-code"><%= request.public_code || request.protocol %></span>
+        </header>
+        <h2 class="pt-result-status"><%= statusLabel(request.status) %></h2>
+        <% if (statusInfo(request.status).pastor) { %>
+          <p class="pt-result-msg"><%= statusInfo(request.status).pastor %></p>
+        <% } %>
+
+        <% if (!rejected) { %>
+          <div class="pt-progress" style="--p: <%= progress %>%" role="img" aria-label="Etapa <%= stepIdx + 1 %> de <%= steps.length %>">
+            <div class="pt-progress-bar"><span></span></div>
+            <ol>
+              <% steps.forEach(function(label, i) { %>
+                <li class="<%= i < stepIdx ? 'is-done' : '' %> <%= i === stepIdx ? 'is-current' : '' %>"><i></i><span><%= label %></span></li>
+              <% }) %>
+            </ol>
+          </div>
+        <% } %>
+
+        <% if (request.planning_year || request.public_technical_note) { %>
+          <div class="pt-result-note">
+            <strong>Planejamento da equipe técnica</strong>
+            <% if (request.planning_year) { %><p>Prioridade de <%= request.planning_year %> · <%= request.planning_semester ? request.planning_semester + 'º semestre' : 'semestre a definir' %></p><% } %>
+            <% if (request.public_technical_note) { %><p style="white-space:pre-wrap"><%= request.public_technical_note %></p><% } %>
+            <small>Previsão de atendimento, sujeita à avaliação das urgências.</small>
+          </div>
+        <% } %>
+        <dl class="pt-result-facts">
+          <div><dt>Enviado em</dt><dd><%= formatDateTime(request.created_at) %></dd></div>
+          <% if (request.combens_code) { %><div><dt>Código no COMBENS</dt><dd class="pt-mono"><%= request.combens_code %></dd></div><% } %>
+        </dl>
+
+          <% if (request.status === 'NECESSITA_AJUSTES') { %>
+            <div class="pt-result-note"><strong>O que a equipe precisa</strong><%= request.adjustment_request || 'Responda abaixo.' %></div>
+            <form class="os-response-form" action="/os/acompanhar/responder" method="post" enctype="multipart/form-data">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="protocol" value="<%= request.public_code || request.protocol %>">
+              <div class="os-field">
+                <label for="r-message">Sua resposta</label>
+                <textarea id="r-message" name="message" class="form-control" rows="4" placeholder="Escreva a resposta ou explique as novas fotos enviadas."></textarea>
+              </div>
+              <div class="os-field">
+                <label for="r-files">Fotos ou arquivos</label>
+                <input id="r-files" type="file" name="complementos" class="form-control" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf" multiple>
+                <small class="os-inline-help">Até 5 arquivos.</small>
+              </div>
+              <div class="os-field">
+                <label for="r-contact">WhatsApp informado no pedido</label>
+                <input id="r-contact" type="tel" name="contact" class="form-control" placeholder="(81) 9 0000-0000" autocomplete="tel" required>
+                <small class="os-inline-help">Para confirmar que é você quem está respondendo.</small>
+              </div>
+              <button class="btn btn-primary" type="submit">Enviar resposta</button>
+            </form>
+          <% } %>
+
+          <% if (rejected && request.rejected_reason) { %>
+            <div class="pt-result-note is-red"><strong>Motivo</strong><%= request.rejected_reason %></div>
+          <% } %>
+      </section>
+    <% } %>
+  </main>
+</div>
+
+<%- include('../partials/layout-bottom') %>

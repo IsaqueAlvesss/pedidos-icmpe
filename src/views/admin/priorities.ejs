@@ -1,0 +1,37 @@
+<%- include('../partials/layout-top') %>
+<header class="rq-head">
+  <div><h1>Prioridades dos pedidos aprovados</h1><p>Planeje o atendimento das igrejas por semestre, com urgências em primeiro lugar.</p></div>
+  <a class="btn btn-light" href="/admin/requests">Todos os pedidos</a>
+</header>
+<form class="d-flex flex-wrap align-items-end gap-2 mb-4" method="get" action="/admin/priorities">
+  <div><label for="priority-year" class="form-label">Ano de atendimento</label><input id="priority-year" name="year" type="number" min="2020" max="2100" value="<%= year %>" class="form-control" required></div>
+  <button class="btn btn-primary" type="submit">Consultar</button>
+  <% if (planningOn) { %><a class="btn btn-light" href="/admin/priorities/pdf?year=<%= year %>">Baixar relatório PDF</a><% } %>
+</form>
+<% if (!planningOn) { %>
+  <div class="alert alert-info">O planejamento estará disponível após aplicar a migração <code>2026-12-04-planejamento-prioridades.sql</code> no banco.</div>
+<% } else { %>
+  <div class="alert alert-info"><strong><%= rows.length %> pedidos · <%= new Set(rows.map(r => r.church_code)).size %> igrejas</strong><br>Inclui aprovados ainda não concluídos do ano selecionado, sem ano definido e urgências de qualquer ano. Dentro dos grupos, a ordem considera gravidade e pedidos mais antigos. Destaques de atenção: urgência, gravidade alta/crítica, período indefinido ou 30 dias sem atualização.</div>
+  <% groups.forEach(function(group) { %>
+    <section class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5"><%= group.title %> <span class="badge text-bg-light"><%= group.rows.length %></span></h2>
+        <% if (!group.rows.length) { %><p class="text-muted mb-0">Nenhum pedido neste grupo.</p><% } else { %>
+          <div class="table-responsive"><table class="table align-middle">
+            <thead><tr><th>Igreja / OS</th><th>Período e situação</th><th>Atenção necessária</th><th>Mensagem da equipe / necessidade</th><th></th></tr></thead>
+            <tbody><% group.rows.forEach(function(r) { %>
+              <tr>
+                <td><strong><%= r.church_name %></strong><br><%= r.city %> · Polo <%= r.district || '-' %><br><small><%= r.church_code %> · <%= r.public_code || r.protocol %></small></td>
+                <td><%= r.planning_year || 'Ano a definir' %><br><%= r.planning_semester ? r.planning_semester + 'º semestre' : 'Semestre a definir' %><br><%- statusPill(r.status) %></td>
+                <td><%= attentionReason(r) %></td>
+                <td style="white-space:pre-wrap;min-width:200px"><%= r.public_technical_note || 'Sem mensagem pública.' %><% if (r.church_needs) { %><p class="mt-2 mb-0"><strong>Necessidade:</strong> <%= r.church_needs %></p><% } %></td>
+                <td><a class="btn btn-sm btn-light" href="/admin/requests/<%= r.id %>#planejamento">Ver e planejar</a></td>
+              </tr>
+            <% }) %></tbody>
+          </table></div>
+        <% } %>
+      </div>
+    </section>
+  <% }) %>
+<% } %>
+<%- include('../partials/layout-bottom') %>

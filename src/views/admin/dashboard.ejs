@@ -1,166 +1,208 @@
-﻿<%- include('../partials/layout-top') %>
+<%- include('../partials/layout-top') %>
 
-<% const total = counts.PENDENTE + counts.APROVADO + counts.RECUSADO; %>
-<% const approvalRate = total ? Math.round((counts.APROVADO / total) * 100) : 0; %>
-<% const avgDaysLabel = avgApprovalDays ? avgApprovalDays.toFixed(1) : '-'; %>
+<%
+  const firstName = String((currentUser && currentUser.name) || '').trim().split(/\s+/)[0] || '';
+  const now = new Date();
+  const hour = now.getHours();
+  const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : (hour < 18 ? 'Boa tarde' : 'Boa noite');
+  const today = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const plural = function(n, one, many) { return n + ' ' + (n === 1 ? one : many); };
+  const summary = [];
+  if (urgent.length) summary.push(plural(urgent.length, 'urgente', 'urgentes'));
+  summary.push(plural(queueTotal || 0, 'para avaliar', 'para avaliar'));
+  if (stalled.total) summary.push(plural(stalled.total, 'parado', 'parados'));
+  if (combensLate) summary.push(plural(combensLate, 'atrasado no COMBENS', 'atrasados no COMBENS'));
+  const todoShown = todo.slice(0, 10);
+  const authorLabel = { pastor: 'Pastor', admin: 'Equipe', revisor: 'Equipe', sistema: 'Sistema' };
+%>
 
-<div class="dashboard-grid">
-  <div class="stat-card status-amber">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 3" />
-      </svg>
+<header class="hd-hello">
+  <div>
+    <span class="hd-date"><%= today %></span>
+    <h1><%= hello %><%= firstName ? ', ' + firstName : '' %></h1>
+    <p class="hd-summary">
+      <% summary.forEach(function(s, i) { %><span class="<%= i === 0 && urgent.length ? 'is-urgent' : '' %>"><%= s %></span><% }) %>
+    </p>
+  </div>
+  <div class="hd-hello-actions">
+    <% if (queueTotal) { %>
+      <a class="btn btn-primary" href="/admin/fila">Avaliar a fila (<%= queueTotal %>) →</a>
+    <% } %>
+  </div>
+</header>
+
+<% if (now.getDate() <= 7 && currentUser && currentUser.role === 'admin') { const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1); %>
+  <a class="mo-ready" href="/admin/reports/mensal?mes=<%= pm.getFullYear() + '-' + String(pm.getMonth() + 1).padStart(2, '0') %>">
+    <span class="mo-ready-icon">PDF</span>
+    <span><strong>O relatório de <%= pm.toLocaleDateString('pt-BR', { month: 'long' }) %> está pronto</strong><small>Baixe para levar à reunião do mês.</small></span>
+    <span class="mo-ready-go">Baixar →</span>
+  </a>
+<% } %>
+
+<section class="hd-kpis" aria-label="Indicadores">
+  <% kpis.forEach(function(kp) { %>
+    <div class="hd-kpi is-<%= kp.tone %>">
+      <span class="hd-kpi-label"><%= kp.label %></span>
+      <div class="hd-kpi-row">
+        <strong><%= kp.value %></strong>
+        <% if (kp.delta) { %><span class="hd-delta is-<%= kp.delta.dir %>"><%= kp.delta.dir === 'up' || kp.delta.dir === 'bad' ? '▲' : (kp.delta.dir === 'flat' ? '•' : '▼') %> <%= kp.delta.text %></span><% } %>
+      </div>
+      <% if (kp.spark) { %>
+        <svg class="hd-spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><path d="<%= kp.spark %> L120 34 L0 34 Z" class="fill"/><path d="<%= kp.spark %>" class="line"/></svg>
+      <% } else if (typeof kp.ring === 'number') { %>
+        <span class="hd-ring" style="--p: <%= kp.ring %>"></span>
+      <% } else { %>
+        <span class="hd-kpi-foot">comparado aos 30 dias anteriores</span>
+      <% } %>
     </div>
-    <div class="stat-meta">
-      <div class="stat-label">Pendentes</div>
-      <div class="stat-value"><%= counts.PENDENTE %></div>
-      <div class="stat-trend trend-amber">Prioridade em revisão</div>
+  <% }) %>
+</section>
+
+<nav class="hd-flow" aria-label="Caminho dos pedidos">
+  <% stages.forEach(function(s, i) { %>
+    <a class="hd-step is-<%= s.tone %> <%= s.n ? 'has-items' : '' %>" href="/admin/requests?status=<%= s.href %>">
+      <strong><%= s.n %></strong>
+      <span><%= s.label %></span>
+    </a>
+  <% }) %>
+</nav>
+
+<div class="hd-grid">
+  <div class="hd-left">
+  <section class="hd-card hd-todo">
+    <header>
+      <h2>Fazer agora</h2>
+      <span class="hd-count"><%= todo.length %></span>
+    </header>
+    <% if (!todo.length) { %>
+      <div class="hd-done">
+        <strong>Tudo em dia</strong>
+        <span>Nenhum pedido esperando por você agora.</span>
+      </div>
+    <% } else { %>
+      <ul>
+        <% todoShown.forEach(function(t) { %>
+          <li class="is-<%= t.kind %>">
+            <a href="/admin/requests/<%= t.id %>">
+              <span class="hd-kind"><%= t.label %></span>
+              <span class="hd-todo-main">
+                <strong><%= t.church || 'Igreja' %></strong>
+                <small><%= t.code %><%= t.city ? ' · ' + t.city : '' %><%= t.note ? ' · ' + t.note : '' %></small>
+              </span>
+              <span class="hd-open">Abrir</span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (todo.length > todoShown.length) { %>
+        <a class="hd-more" href="/admin/requests">Ver os outros <%= todo.length - todoShown.length %> →</a>
+      <% } %>
+    <% } %>
+  </section>
+
+  <section class="hd-card hd-chart">
+    <header>
+      <h2>Pedidos por mês</h2>
+      <p class="hd-legend"><span class="is-rec"></span> recebidos <span class="is-app"></span> aprovados <span class="is-done"></span> concluídos</p>
+    </header>
+    <div class="hd-months" role="img" aria-label="Pedidos recebidos, aprovados e concluídos nos últimos 6 meses">
+      <% months.forEach(function(m) { %>
+        <div class="hd-month">
+          <div class="hd-month-bars">
+            <span class="is-rec" style="--h: <%= Math.round(m.received / monthsMax * 100) %>%" title="<%= m.received %> recebidos"><% if (m.received) { %><b><%= m.received %></b><% } %></span>
+            <span class="is-app" style="--h: <%= Math.round(m.approved / monthsMax * 100) %>%" title="<%= m.approved %> aprovados"><% if (m.approved) { %><b><%= m.approved %></b><% } %></span>
+            <span class="is-done" style="--h: <%= Math.round(m.done / monthsMax * 100) %>%" title="<%= m.done %> concluídos"><% if (m.done) { %><b><%= m.done %></b><% } %></span>
+          </div>
+          <small><%= m.label %></small>
+        </div>
+      <% }) %>
     </div>
+  </section>
   </div>
 
-  <div class="stat-card status-green">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 6L9 17l-5-5" />
-      </svg>
-    </div>
-    <div class="stat-meta">
-      <div class="stat-label">Aprovadas</div>
-      <div class="stat-value"><%= counts.APROVADO %></div>
-      <div class="stat-trend trend-green">Fluxo estável</div>
-    </div>
-  </div>
+  <aside class="hd-side">
+    <section class="hd-card hd-mix">
+      <header><h2>Pedidos em aberto</h2><span class="hd-count"><%= openNow %></span></header>
+      <div class="hd-mix-body">
+        <div class="hd-donut" style="background: <%= donut %>"><span><strong><%= needTotal %></strong>abertos</span></div>
+        <ul class="hd-mix-legend">
+          <% if (!needs.length) { %><li class="hd-muted">Nenhum pedido aberto.</li><% } %>
+          <% needs.forEach(function(x) { %>
+            <li><i style="background: <%= x.color %>"></i><span><%= x.label %></span><b><%= x.n %></b></li>
+          <% }) %>
+        </ul>
+      </div>
+      <div class="hd-sev">
+        <span class="hd-sev-title">Por gravidade</span>
+        <div class="hd-sev-bar">
+          <% severity.forEach(function(x) { if (!x.n) return; %>
+            <span style="flex: <%= x.n %>; background: <%= x.color %>" title="<%= x.label %>: <%= x.n %>"></span>
+          <% }) %>
+          <% if (!sevTotal) { %><span style="flex:1; background: var(--line)"></span><% } %>
+        </div>
+        <div class="hd-sev-legend">
+          <% severity.forEach(function(x) { %><span><i style="background: <%= x.color %>"></i><%= x.label %> <b><%= x.n %></b></span><% }) %>
+        </div>
+      </div>
+    </section>
 
-  <div class="stat-card status-red">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 9v4" />
-        <path d="M12 17h.01" />
-        <circle cx="12" cy="12" r="9" />
-      </svg>
-    </div>
-    <div class="stat-meta">
-      <div class="stat-label">Recusadas</div>
-      <div class="stat-value"><%= counts.RECUSADO %></div>
-      <div class="stat-trend trend-red">Ajuste necessario</div>
-    </div>
-  </div>
+    <section class="hd-card hd-week">
+      <header><h2>Últimos 7 dias</h2></header>
+      <div class="hd-nums">
+        <div><strong><%= week.received %></strong><span>recebidos</span></div>
+        <div><strong><%= week.approved %></strong><span>aprovados</span></div>
+        <div><strong><%= week.done %></strong><span>concluídos</span></div>
+      </div>
+      <div class="hd-bars" role="img" aria-label="Pedidos recebidos por dia nos últimos 14 dias">
+        <% week.days.forEach(function(d) { %>
+          <span title="<%= d.label %>: <%= d.n %> pedido<%= d.n === 1 ? '' : 's' %>" style="--h: <%= Math.round((d.n / week.max) * 100) %>%" class="<%= d.n ? '' : 'is-zero' %>"></span>
+        <% }) %>
+      </div>
+      <div class="hd-bars-axis"><span><%= week.days[0].label %></span><span>hoje</span></div>
+      <p class="hd-avg">Tempo médio até a aprovação: <strong><%= week.avg %></strong></p>
+    </section>
 
-  <div class="stat-card status-blue">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 12l9-9 9 9" />
-        <path d="M9 21V9h6v12" />
-      </svg>
-    </div>
-    <div class="stat-meta">
-      <div class="stat-label">Total geral</div>
-      <div class="stat-value"><%= total %></div>
-      <div class="stat-trend trend-blue">Visao consolidada</div>
-    </div>
-  </div>
-
-  <div class="stat-card status-green">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 20V10" />
-        <path d="M18 20V4" />
-        <path d="M6 20v-4" />
-      </svg>
-    </div>
-    <div class="stat-meta">
-      <div class="stat-label">Taxa de aprovação</div>
-      <div class="stat-value"><%= approvalRate %>%</div>
-      <div class="stat-trend trend-green">Base: <%= total %> pedidos</div>
-    </div>
-  </div>
-
-  <div class="stat-card status-neutral">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l2 2" />
-      </svg>
-    </div>
-    <div class="stat-meta">
-      <div class="stat-label">Tempo médio</div>
-      <div class="stat-value"><%= avgDaysLabel %> dias</div>
-      <div class="stat-trend"><%= avgApprovalDays ? 'Base: solicitações aprovadas' : 'Sem dados' %></div>
-    </div>
-  </div>
+    <section class="hd-card hd-cities">
+      <header><h2>Cidades com mais pedidos</h2><a href="/admin/reports">Relatórios →</a></header>
+      <% if (!topCities.length) { %>
+        <p class="hd-muted">Ainda não há pedidos com cidade.</p>
+      <% } else { const cmax = Math.max.apply(null, topCities.map(function(c){ return c.total; })); %>
+        <ul>
+          <% topCities.forEach(function(c) { %>
+            <li>
+              <a href="/admin/requests?status=TODOS&q=<%= encodeURIComponent(c.city) %>">
+                <span class="hd-city-name"><%= c.city %></span>
+                <span class="hd-city-bar"><span style="--w: <%= Math.round(c.total / cmax * 100) %>%"><i style="--o: <%= c.total ? Math.round(c.open / c.total * 100) : 0 %>%"></i></span></span>
+                <span class="hd-city-n"><%= c.total %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="hd-legend"><span class="is-open"></span> em aberto <span class="is-all"></span> já resolvidos</p>
+      <% } %>
+    </section>
+  </aside>
 </div>
 
-<div class="row g-4 mt-2">
-  <div class="col-12 col-xl-8">
-    <div class="table-card">
-      <div class="table-card-header">
-        <div>
-          <h5 class="mb-1"><%= isReviewer ? 'Solicitações pendentes' : 'Últimas solicitações' %></h5>
-          <p class="text-muted mb-0"><%= isReviewer ? 'Apenas solicitações abertas para revisão' : 'Acompanhe as entradas mais recentes' %></p>
-        </div>
-        <a href="/admin/requests" class="btn btn-outline-primary btn-sm"><%= isReviewer ? 'Ver pendentes' : 'Ver todas' %></a>
-      </div>
-      <div class="table-wrap">
-        <table class="table table-hover table-premium mb-0">
-          <thead>
-            <tr>
-              <th>Protocolo</th>
-              <th>Solicitante</th>
-              <th>Código</th>
-              <th>Cidade</th>
-              <th>Status</th>
-              <th>Data</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% if (latest.length === 0) { %>
-              <tr>
-                <td colspan="6" class="text-center py-4 text-muted">Nenhuma solicitação registrada.</td>
-              </tr>
-            <% } %>
-            <% latest.forEach(function(req) { %>
-              <tr>
-                <td><a class="link-dark" href="/admin/requests/<%= req.id %>"><strong><%= req.protocol %></strong></a></td>
-                <td><%= req.requester_name %></td>
-                <td><%= req.church_code %></td>
-                <td><%= req.city %></td>
-                <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
-                <td><%= formatDateTime(req.created_at) %></td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xl-4">
-    <div class="card panel-card">
-      <div class="card-body">
-        <h6 class="text-uppercase text-muted">Resumo rapido</h6>
-        <div class="summary-item">
-          <span>Solicitações pendentes</span>
-          <strong><%= counts.PENDENTE %></strong>
-        </div>
-        <div class="summary-item">
-          <span>Catálogos gerados</span>
-          <strong><%= counts.APROVADO %></strong>
-        </div>
-        <div class="summary-item">
-          <span>Reprovações</span>
-          <strong><%= counts.RECUSADO %></strong>
-        </div>
-        <hr>
-        <div class="summary-item">
-          <span>Aprovação geral</span>
-          <strong><%= approvalRate %>%</strong>
-        </div>
-        <a href="/admin/catalog" class="btn btn-primary w-100 mt-3">Ver catálogo geral</a>
-      </div>
-    </div>
-  </div>
-</div>
+<section class="hd-card hd-activity">
+  <header><h2>Atividade recente</h2></header>
+  <% if (!activity.length) { %>
+    <p class="hd-muted">Ainda não há movimentação registrada.</p>
+  <% } else { %>
+    <ol>
+      <% activity.forEach(function(a) { %>
+        <li>
+          <span class="hd-dot is-<%= a.author_type %>"></span>
+          <a href="/admin/requests/<%= a.request_id %>">
+            <strong><%= a.author_name || authorLabel[a.author_type] || 'Equipe' %></strong>
+            <% const msg = String(a.message || '').replace(/\b[A-Z]{3,}(?:_[A-Z]+)+\b/g, function(code) { return statusLabel(code); }).replace(/\s+/g, ' '); %>
+            <span class="hd-act-msg"><%= msg.slice(0, 110) %><%= msg.length > 110 ? '…' : '' %></span>
+            <small><%= a.public_code || a.protocol %> · <%= a.church_name %> · <%= formatDateTime(a.created_at) %></small>
+          </a>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+</section>
 
 <%- include('../partials/layout-bottom') %>
-

@@ -10,13 +10,22 @@ const csrf = require('csurf');
 const { ensureDir } = require('./utils/files');
 const { setUserLocals } = require('./middleware/auth');
 const pool = require('./db');
+const statusUtils = require('./utils/status');
 
 const authRoutes = require('./routes/auth');
+const osRoutes = require('./routes/os');
 const userRoutes = require('./routes/user');
 const adminRoutes = require('./routes/admin');
 const fileRoutes = require('./routes/files');
 
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'troque-esta-chave')) {
+  console.error('SESSION_SECRET ausente ou padrão. Defina uma chave forte no .env antes de iniciar em produção.');
+  process.exit(1);
+}
+
 const app = express();
+// Atrás do proxy da hospedagem, o IP real do visitante vem no X-Forwarded-For (usado pelo limite de tentativas).
+app.set('trust proxy', 1);
 
 const uploadsRoot = path.join(__dirname, '..', 'uploads');
 ensureDir(uploadsRoot);
@@ -24,6 +33,9 @@ ensureDir(path.join(uploadsRoot, 'orcamentos'));
 ensureDir(path.join(uploadsRoot, 'anexos'));
 
 app.set('view engine', 'ejs');
+Object.assign(app.locals, statusUtils);
+// Muda a cada reinício: força o navegador a baixar CSS/JS novos
+app.locals.assetVersion = Date.now().toString(36);
 app.set('views', path.join(__dirname, 'views'));
 
 app.disable('x-powered-by');
@@ -35,6 +47,8 @@ app.use(helmet({
       styleSrc: ["'self'", 'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', "'unsafe-inline'"],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:'],
+      mediaSrc: ["'self'", 'blob:'],
+      frameSrc: ['https://www.youtube-nocookie.com', 'https://drive.google.com'],
       connectSrc: ["'self'"],
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
@@ -49,14 +63,8 @@ app.use(express.json());
 app.use(cookieParser());
 app.use('/assets', express.static(path.join(__dirname, 'public')));
 
-const sessionStore = new MySQLStore({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER,
-  password: process.env.DB_PASS,
-  database: process.env.DB_NAME,
-  charset: process.env.DB_CHARSET || 'utf8mb4'
-});
+// Usa o mesmo pool autenticado da aplicação, inclusive a chave pública fixada do MySQL.
+const sessionStore = new MySQLStore({ endConnectionOnClose: false }, pool);
 
 app.use(session({
   key: 'icmpe.sid',
@@ -82,56 +90,6 @@ app.use((req, res, next) => {
 });
 app.use(setUserLocals);
 
-app.use(async (req, res, next) => {
-  if (!req.session.user) return next();
-  if (req.session.user.role !== 'membro') return next();
-
-  const allowPaths = ['/profile', '/logout'];
-  const allowPrefixes = ['/assets', '/login', '/register'];
-  if (allowPaths.includes(req.path) || allowPrefixes.some((prefix) => req.path.startsWith(prefix))) {
-    return next();
-  }
-
-  if (req.session.user.profileComplete) return next();
-
-  try {
-    const [rows] = await pool.query(
-      'SELECT church_name, pastor_name, phone FROM users WHERE id = ? LIMIT 1',
-      [req.session.user.id]
-    );
-    const row = rows[0];
-    const complete = !!(row && row.church_name && row.pastor_name && row.phone);
-    req.session.user.profileComplete = complete;
-    if (!complete) {
-      req.flash('error', 'Complete seu cadastro (igreja, pastor e telefone).');
-      return res.redirect('/profile');
-    }
-  } catch (err) {
-    console.error(err);
-  }
-
-  return next();
-});
-
-app.use((req, res, next) => {
-  if (!req.session.user || !req.session.justLoggedIn) return next();
-  if (req.path.startsWith('/assets')) return next();
-
-  req.session.justLoggedIn = false;
-
-  const role = req.session.user.role;
-  if (role === 'admin' && req.path !== '/admin/dashboard') {
-    return res.redirect('/admin/dashboard');
-  }
-  if (role === 'revisor' && req.path !== '/admin/dashboard') {
-    return res.redirect('/admin/dashboard');
-  }
-  if (role === 'membro' && req.path !== '/dashboard') {
-    return res.redirect('/dashboard');
-  }
-  return next();
-});
-
 app.use((req, res, next) => {
   if (typeof req.csrfToken === 'function') {
     res.locals.csrfToken = req.csrfToken();
@@ -139,25 +97,47 @@ app.use((req, res, next) => {
     res.locals.csrfToken = '';
   }
   res.locals.flash = req.flash();
+  res.locals.currentPath = req.path;
+  return next();
+});
+
+// Contagem por etapa para as "pastas" do menu do painel
+app.use(async (req, res, next) => {
+  res.locals.navCounts = null;
+  const user = req.session.user;
+  if (!user || !['admin', 'revisor'].includes(user.role) || req.path.startsWith('/assets') || req.path.startsWith('/files')) return next();
+  try {
+    const [rows] = await pool.query(
+      "SELECT status, COUNT(*) AS total FROM requests WHERE os_kind IN ('OS_SONORIZACAO', 'PRE_OS_SONORIZACAO') GROUP BY status"
+    );
+    const raw = {};
+    rows.forEach((row) => { raw[row.status] = Number(row.total) || 0; });
+    const sum = (...keys) => keys.reduce((total, key) => total + (raw[key] || 0), 0);
+    res.locals.navCounts = {
+      ABERTA: sum('ABERTA', 'PENDENTE'),
+      EM_ANALISE: sum('EM_ANALISE', 'ORCAMENTANDO'),
+      NECESSITA_AJUSTES: sum('NECESSITA_AJUSTES'),
+      APROVADA_PARA_COMBENS: sum('APROVADA_PARA_COMBENS', 'PRONTA_PARA_COMBENS', 'ENVIADA_AO_PRESBITERIO', 'APROVADO'),
+      OS_COMBENS_GERADA: sum('OS_COMBENS_GERADA'),
+      CONCLUIDA: sum('CONCLUIDA'),
+      RECUSADO: sum('RECUSADO')
+    };
+  } catch (err) {
+    console.error(err);
+  }
   return next();
 });
 
 app.get('/', (req, res) => {
-  if (!req.session.user) {
-    return res.redirect('/login');
-  }
-  if (req.session.user.role === 'admin') {
-    return res.redirect('/admin/dashboard');
-  }
-  if (req.session.user.role === 'revisor') {
-    return res.redirect('/admin/dashboard');
-  }
-  return res.redirect('/dashboard');
+  if (!req.session.user) return res.redirect('/os/nova');
+  return res.redirect('/admin/dashboard');
 });
 
+app.use(osRoutes);
 app.use(authRoutes);
 app.use(userRoutes);
 app.use(adminRoutes);
+app.use(require('./routes/priorities'));
 app.use(fileRoutes);
 
 app.use((err, req, res, next) => {

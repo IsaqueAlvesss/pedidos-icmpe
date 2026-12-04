@@ -3,6 +3,10 @@ const bcrypt = require('bcrypt');
 const mysql = require('mysql2/promise');
 
 async function seedAdmin() {
+  const password = process.env.ADMIN_INITIAL_PASSWORD || (process.env.NODE_ENV !== 'production' ? 'admin123' : '');
+  if (!password || password.length < 12 && process.env.NODE_ENV === 'production') {
+    throw new Error('Defina ADMIN_INITIAL_PASSWORD com pelo menos 12 caracteres para criar o administrador em produção.');
+  }
   const connection = await mysql.createConnection({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
@@ -19,13 +23,13 @@ async function seedAdmin() {
     return;
   }
 
-  const passwordHash = await bcrypt.hash('admin123', 10);
+  const passwordHash = await bcrypt.hash(password, 10);
   await connection.query(
     'INSERT INTO users (username, name, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?)',
     ['admin', 'Administrador', passwordHash, 'admin', 1]
   );
 
-  console.log('Admin criado: admin / admin123');
+  console.log('Administrador criado: admin. Use a senha inicial configurada.');
   await connection.end();
 }
 

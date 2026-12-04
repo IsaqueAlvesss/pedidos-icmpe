@@ -1,0 +1,59 @@
+services:
+  db:
+    image: mysql:8
+    container_name: sonorizacaoicmpe-db
+    restart: unless-stopped
+    env_file: [../files/db.env]
+    command: ["--max-allowed-packet=64M", "--innodb-buffer-pool-size=256M"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  app:
+    image: pedidos-icmpe:production
+    pull_policy: never
+    container_name: sonorizacaoicmpe-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: {condition: service_healthy}
+    env_file: [../files/app.env]
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      database:
+      proxy:
+        aliases: [pedidos-icmpe-app]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+networks:
+  database:
+    external: true
+    name: pedidos-icmpe_database
+  proxy:
+    external: true
+    name: dokploy-network
+volumes:
+  mysql_data:
+    external: true
+    name: pedidos-icmpe_mysql_data
+  uploads:
+    external: true
+    name: pedidos-icmpe_uploads

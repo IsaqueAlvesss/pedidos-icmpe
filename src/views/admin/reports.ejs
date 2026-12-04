@@ -1,4 +1,6 @@
-<%- include('../partials/layout-top') %>
+﻿<%- include('../partials/layout-top') %>
+
+<header class="ui-page-head"><div><h1>Relatórios</h1><p>Números dos pedidos por período, etapa e região.</p></div></header>
 
 <% const total = counts.PENDENTE + counts.APROVADO + counts.RECUSADO; %>
 <% const approvalRate = total ? Math.round((counts.APROVADO / total) * 100) : 0; %>
@@ -21,9 +23,9 @@
         <label class="form-label">Status</label>
         <select name="status" class="form-select">
           <option value="">Todos</option>
-          <option value="PENDENTE" <%= filters && filters.status === 'PENDENTE' ? 'selected' : '' %>>PENDENTE</option>
-          <option value="APROVADO" <%= filters && filters.status === 'APROVADO' ? 'selected' : '' %>>APROVADO</option>
-          <option value="RECUSADO" <%= filters && filters.status === 'RECUSADO' ? 'selected' : '' %>>RECUSADO</option>
+          <% FILTER_STATUSES.forEach(function(code) { %>
+            <option value="<%= code %>" <%= filters && filters.status === code ? 'selected' : '' %>><%= statusLabel(code) %></option>
+          <% }) %>
         </select>
       </div>
       <div class="col-12 col-md-2">
@@ -39,6 +41,16 @@
         </select>
       </div>
       <div class="col-12 col-md-2">
+        <label class="form-label">Gravidade</label>
+        <select name="issue_severity" class="form-select">
+          <option value="">Todas</option>
+          <option value="Baixa" <%= filters && filters.issue_severity === 'Baixa' ? 'selected' : '' %>>Baixa</option>
+          <option value="Media" <%= filters && filters.issue_severity === 'Media' ? 'selected' : '' %>>Média</option>
+          <option value="Alta" <%= filters && filters.issue_severity === 'Alta' ? 'selected' : '' %>>Alta</option>
+          <option value="Critica" <%= filters && filters.issue_severity === 'Critica' ? 'selected' : '' %>>Crítica</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
         <label class="form-label">Cidade</label>
         <input type="text" name="city" class="form-control" placeholder="Ex: Recife" value="<%= filters && filters.city ? filters.city : '' %>">
       </div>
@@ -46,6 +58,7 @@
         <a class="btn btn-light" href="/admin/reports">Limpar filtros</a>
         <button class="btn btn-outline-primary" type="submit">Aplicar filtros</button>
         <a class="btn btn-primary" href="/admin/reports/pdf<%= qs %>">Baixar PDF</a>
+        <a class="btn btn-success" href="/admin/reports/csv<%= qs %>">Baixar Excel/CSV</a>
       </div>
     </form>
   </div>
@@ -60,7 +73,7 @@
       </svg>
     </div>
     <div class="stat-meta">
-      <div class="stat-label">Pendentes</div>
+      <div class="stat-label">OS pendentes</div>
       <div class="stat-value"><%= counts.PENDENTE %></div>
       <div class="stat-trend trend-amber">Aguardando revisão</div>
     </div>
@@ -73,9 +86,9 @@
       </svg>
     </div>
     <div class="stat-meta">
-      <div class="stat-label">Aprovadas</div>
+      <div class="stat-label">Aprovadas para COMBENS</div>
       <div class="stat-value"><%= counts.APROVADO %></div>
-      <div class="stat-trend trend-green">Catálogo gerado</div>
+      <div class="stat-trend trend-green">COMBENS gerado</div>
     </div>
   </div>
 
@@ -88,7 +101,7 @@
       </svg>
     </div>
     <div class="stat-meta">
-      <div class="stat-label">Recusadas</div>
+      <div class="stat-label">Indeferidas</div>
       <div class="stat-value"><%= counts.RECUSADO %></div>
       <div class="stat-trend trend-red">Revisão necessária</div>
     </div>
@@ -102,7 +115,7 @@
       </svg>
     </div>
     <div class="stat-meta">
-      <div class="stat-label">Total geral</div>
+      <div class="stat-label">Total de OS</div>
       <div class="stat-value"><%= total %></div>
       <div class="stat-trend trend-blue">Visão consolidada</div>
     </div>
@@ -117,9 +130,142 @@
       </svg>
     </div>
     <div class="stat-meta">
-      <div class="stat-label">Taxa de aprovação</div>
+      <div class="stat-label">Taxa de aprovação COMBENS</div>
       <div class="stat-value"><%= approvalRate %>%</div>
-      <div class="stat-trend trend-green">Base: <%= total %> solicitações</div>
+      <div class="stat-trend trend-green">Base: <%= total %> OS</div>
+    </div>
+  </div>
+</div>
+
+<% const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1); const ym = function(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }; %>
+<section class="mo-card mt-4">
+  <div>
+    <h2>Relatório mensal</h2>
+    <p>Um PDF pronto para a reunião: pedidos do mês, etapas, cidades, igrejas e as manutenções registradas.</p>
+  </div>
+  <form method="get" action="/admin/reports/mensal" class="mo-form">
+    <input type="month" name="mes" class="form-control" value="<%= ym(lastMonth) %>" max="<%= ym(new Date()) %>" aria-label="Mês do relatório">
+    <button class="btn btn-primary" type="submit">Baixar PDF do mês</button>
+  </form>
+</section>
+
+<section class="rg-card mt-4">
+  <header class="rg-head">
+    <div>
+      <h2>Pedidos por região de Pernambuco</h2>
+      <p>Onde estão os pedidos do período, da Região Metropolitana ao Sertão do São Francisco.</p>
+    </div>
+    <% if (byRegion.grand) { %><span class="rg-total"><strong><%= byRegion.grand %></strong> pedidos</span><% } %>
+  </header>
+  <% if (!byRegion.regions.length) { %>
+    <div class="ui-empty"><strong>Sem pedidos no período</strong></div>
+  <% } else { %>
+    <div class="rg-strip" role="img" aria-label="Distribuição dos pedidos por região">
+      <% byRegion.regions.forEach(function(g, i) { %>
+        <span class="rg-c<%= i %>" style="flex: <%= g.total %>" title="<%= g.region %>: <%= g.total %>"><% if (g.pct >= 8) { %><%= g.pct %>%<% } %></span>
+      <% }) %>
+    </div>
+    <div class="rg-grid">
+      <% byRegion.regions.forEach(function(g, i) { const cmax = g.cities[0] ? g.cities[0].total : 1; %>
+        <article class="rg-region">
+          <header>
+            <i class="rg-c<%= i %>"></i>
+            <h3><%= g.region %></h3>
+            <span><strong><%= g.total %></strong> · <%= g.pct %>%</span>
+          </header>
+          <ul>
+            <% g.cities.slice(0, 5).forEach(function(c) { %>
+              <li>
+                <span class="rg-city"><%= c.city %></span>
+                <span class="rg-bar"><span class="rg-c<%= i %>" style="width: <%= Math.max(6, Math.round(c.total / cmax * 100)) %>%"></span></span>
+                <b><%= c.total %></b>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (g.cities.length > 5) { %><small>+ <%= g.cities.length - 5 %> cidade<%= g.cities.length - 5 === 1 ? '' : 's' %></small><% } %>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<div class="row g-4 mt-2">
+  <div class="col-12 col-xl-4">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Ranking de igrejas</h5>
+          <p class="text-muted mb-0">Igrejas com mais demandas</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead><tr><th>Igreja</th><th>Total</th></tr></thead>
+          <tbody>
+            <% if (!byChurch || byChurch.length === 0) { %>
+              <tr><td colspan="2" class="text-center py-4 text-muted">Sem dados.</td></tr>
+            <% } %>
+            <% (byChurch || []).forEach(function(row) { %>
+              <tr>
+                <td><strong><%= row.church_name || '-' %></strong><br><small><%= row.church_code || '-' %> · <%= row.city || '-' %></small></td>
+                <td><strong><%= row.total %></strong></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">Gravidade</h5>
+          <p class="text-muted mb-0">Distribuição por criticidade</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead><tr><th>Gravidade</th><th>Total</th></tr></thead>
+          <tbody>
+            <% if (!bySeverity || bySeverity.length === 0) { %>
+              <tr><td colspan="2" class="text-center py-4 text-muted">Sem dados.</td></tr>
+            <% } %>
+            <% (bySeverity || []).forEach(function(row) { %>
+              <tr><td><%= row.issue_severity || 'Não informado' %></td><td><strong><%= row.total %></strong></td></tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h5 class="mb-1">SLA / paradas</h5>
+          <p class="text-muted mb-0">OS abertas há mais tempo sem mudança</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table table-hover table-premium mb-0">
+          <thead><tr><th>OS</th><th>Status</th><th>Parada</th></tr></thead>
+          <tbody>
+            <% if (!slaRows || slaRows.length === 0) { %>
+              <tr><td colspan="3" class="text-center py-4 text-muted">Sem dados.</td></tr>
+            <% } %>
+            <% (slaRows || []).forEach(function(row) { %>
+              <tr>
+                <td><strong><%= row.public_code || row.protocol %></strong><br><small><%= row.church_name || '-' %></small></td>
+                <td><%- statusPill(row.status) %></td>
+                <td><strong><%= row.days_stopped || 0 %>d</strong></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
@@ -130,7 +276,7 @@
       <div class="table-card-header">
         <div>
           <h5 class="mb-1">Distribuição por categoria</h5>
-          <p class="text-muted mb-0">Volume de solicitações por tipo</p>
+          <p class="text-muted mb-0">Volume de OS por tipo</p>
         </div>
       </div>
       <div class="table-wrap">
@@ -199,7 +345,7 @@
     <div class="table-card">
       <div class="table-card-header">
         <div>
-          <h5 class="mb-1">Solicitações recentes</h5>
+          <h5 class="mb-1">OS recentes</h5>
           <p class="text-muted mb-0">Últimos registros criados</p>
         </div>
       </div>
@@ -227,7 +373,7 @@
                 <td><%= req.requester_name %></td>
                 <td><%= req.church_code %></td>
                 <td><%= req.city %></td>
-                <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
+                <td><%- statusPill(req.status) %></td>
                 <td><%= formatDateTime(req.created_at) %></td>
               </tr>
             <% }) %>
@@ -241,15 +387,15 @@
     <div class="table-card">
       <div class="table-card-header">
         <div>
-          <h5 class="mb-1">Aprovações recentes</h5>
-          <p class="text-muted mb-0">Catálogos gerados</p>
+          <h5 class="mb-1">COMBENS recentes</h5>
+          <p class="text-muted mb-0">Códigos COMBENS gerados</p>
         </div>
       </div>
       <div class="table-wrap">
         <table class="table table-hover table-premium mb-0">
           <thead>
             <tr>
-              <th>Catálogo</th>
+              <th>COMBENS</th>
               <th>Aprovado por</th>
               <th>Data</th>
             </tr>
@@ -275,3 +421,6 @@
 </div>
 
 <%- include('../partials/layout-bottom') %>
+
+
+

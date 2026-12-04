@@ -1,0 +1,126 @@
+<%- include('../partials/layout-top') %>
+
+<%
+  const needLabels = { Manutencao: 'Manutenção', Aquisicao: 'Aquisição', Instalacao: 'Instalação' };
+%>
+
+<header class="ui-page-head">
+  <div>
+    <a class="tri-back" href="/admin/churches">← Igrejas</a>
+    <h1><%= church.church_name %></h1>
+    <p>
+      Código <span class="ui-code"><%= church.church_code %></span>
+      <%= church.city ? ' · ' + church.city : '' %><%= church.district ? ' · Polo ' + church.district : '' %>
+      <%= church.pastor_name ? ' · Pastor ' + church.pastor_name : '' %>
+    </p>
+  </div>
+  <% if (church.id) { %><a class="btn btn-light" href="/admin/churches?edit=<%= church.id %>">Editar cadastro</a><% } %>
+</header>
+
+<div class="ch-stats">
+  <div><strong><%= stats.total %></strong><span>pedidos no total</span></div>
+  <div><strong><%= stats.open %></strong><span>em aberto</span></div>
+  <div><strong><%= stats.approved %></strong><span>aprovados</span></div>
+  <div><strong><%= stats.done %></strong><span>concluídos</span></div>
+  <div><strong><%= stats.rejected %></strong><span>indeferidos</span></div>
+</div>
+
+<section class="bk-card mt-mb" id="manutencao">
+  <header class="bk-card-head mt-head">
+    <h2>Histórico de manutenção</h2>
+    <% if (maintOn && !showMaintForm) { %><a class="btn btn-sm btn-primary" href="?manutencao=1#manutencao">+ Registrar</a><% } %>
+  </header>
+  <% if (!maintOn) { %>
+    <p class="nt-off">Para usar o histórico de manutenção, rode a migração <code>2026-12-04-notas-e-manutencao.sql</code>.</p>
+  <% } else { %>
+    <% if (repeated.length) { %>
+      <div class="mt-alert">
+        <strong>Atenção a equipamentos com problema repetido</strong>
+        <span><%= repeated.map(function(e) { return e.name + ' (' + e.n + ' vezes)'; }).join(' · ') %>. Talvez valha trocar em vez de consertar de novo.</span>
+      </div>
+    <% } %>
+    <% if (maintenance.length) { %>
+      <div class="mt-sum">
+        <span><strong><%= maintenance.length %></strong> registro<%= maintenance.length === 1 ? '' : 's' %></span>
+        <% if (maintCost) { %><span><strong>R$ <%= maintCost.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %></strong> gastos</span><% } %>
+        <span>último em <strong><%= formatDate(maintenance[0].done_at) %></strong></span>
+      </div>
+    <% } %>
+    <% if (showMaintForm) { const today = new Date().toISOString().slice(0, 10); %>
+      <form method="post" action="/admin/churches/<%= encodeURIComponent(church.church_code) %>/maintenance" class="mt-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (fromRequest) { %>
+          <input type="hidden" name="request_id" value="<%= fromRequest.id %>">
+          <p class="mt-from">Ligado ao pedido <b><%= fromRequest.public_code || fromRequest.protocol %></b></p>
+        <% } %>
+        <label>Data<input type="date" name="done_at" class="form-control" value="<%= today %>" required></label>
+        <label>O que foi feito
+          <select name="kind" class="form-select">
+            <% ['Manutenção', 'Troca', 'Compra', 'Instalação', 'Visita técnica'].forEach(function(k) { %><option><%= k %></option><% }) %>
+          </select>
+        </label>
+        <label class="is-wide">Equipamento<input type="text" name="equipment" class="form-control" maxlength="150" placeholder="Ex.: Mesa Behringer X32, caixa do lado esquerdo" required></label>
+        <label>Valor (opcional)<input type="text" name="cost" class="form-control" inputmode="decimal" placeholder="R$ 0,00"></label>
+        <label class="is-full">Detalhes (opcional)<textarea name="description" rows="2" class="form-control" maxlength="4000" placeholder="Ex.: trocado o cabo do canal 3 e o fusível da caixa"></textarea></label>
+        <div class="mt-form-foot">
+          <a class="btn btn-light" href="/admin/churches/<%= encodeURIComponent(church.church_code) %>/history">Cancelar</a>
+          <button class="btn btn-primary" type="submit">Salvar registro</button>
+        </div>
+      </form>
+    <% } %>
+    <% if (!maintenance.length && !showMaintForm) { %>
+      <div class="bk-empty"><strong>Nada registrado ainda</strong><span>Registre consertos, trocas e compras para acompanhar a vida dos equipamentos desta igreja.</span></div>
+    <% } else if (maintenance.length) { %>
+      <ol class="mt-list">
+        <% maintenance.forEach(function(m) { %>
+          <li>
+            <span class="mt-date"><%= formatDate(m.done_at) %></span>
+            <span class="mt-main">
+              <span><span class="mt-kind"><%= m.kind %></span> <strong><%= m.equipment %></strong></span>
+              <% if (m.description) { %><span class="mt-desc"><%= m.description %></span><% } %>
+              <small>
+                <%= m.author_name || 'Equipe' %>
+                <% if (m.request_id) { %> · <a href="/admin/requests/<%= m.request_id %>"><%= m.public_code || m.protocol || 'pedido' %></a><% } %>
+                <% if (m.cost) { %> · R$ <%= Number(m.cost).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) %><% } %>
+              </small>
+            </span>
+            <form method="post" action="/admin/maintenance/<%= m.id %>/delete" class="m-0" data-confirm="Remover este registro de manutenção?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="nt-del" type="submit" title="Remover registro" aria-label="Remover registro">✕</button>
+            </form>
+          </li>
+        <% }) %>
+      </ol>
+    <% } %>
+  <% } %>
+</section>
+
+<section class="bk-card">
+  <header class="bk-card-head"><h2>Pedidos desta igreja</h2></header>
+  <% if (!requests.length) { %>
+    <div class="bk-empty"><strong>Nenhum pedido ainda</strong><span>Quando a igreja enviar um pedido, ele aparece aqui.</span></div>
+  <% } else { %>
+    <ol class="ch-timeline">
+      <% requests.forEach(function(r) { const sev = severityInfo(r.issue_severity); %>
+        <li>
+          <a href="/admin/requests/<%= r.id %>">
+            <span class="ch-date"><%= formatDate(r.created_at) %></span>
+            <span class="ch-main">
+              <strong><%= r.public_code || r.protocol %> · <%= needLabels[r.sound_need_type] || r.sound_need_type || 'Pedido' %></strong>
+              <span class="bk-preview"><%= String(r.description || '').replace(/\s+/g, ' ').trim() || 'Sem descrição.' %></span>
+              <span class="bk-tags">
+                <% if (['critical','high'].includes(sev.tone)) { %><span class="bk-chip s-<%= sev.tone %>"><%= sev.label %></span><% } %>
+                <span class="bk-chip"><%= Number(r.photo_count) || 0 %> fotos</span>
+                <% if (r.combens_code) { %><span class="bk-chip">COMBENS <%= r.combens_code %></span><% } %>
+                <% if (r.requester_name) { %><span class="bk-chip">por <%= r.requester_name %></span><% } %>
+              </span>
+            </span>
+            <span class="ch-side"><%- statusPill(r.status) %></span>
+          </a>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+</section>
+
+<%- include('../partials/layout-bottom') %>

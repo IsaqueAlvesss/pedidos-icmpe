@@ -1,0 +1,42 @@
+<%- include('../partials/layout-top') %>
+
+<%
+  const faq = [
+    ['Quem pode enviar um pedido?', 'O pastor da igreja ou alguém da igreja que cuida do som, com o conhecimento do pastor. No formulário você informa o seu nome e o do pastor responsável.'],
+    ['O que acontece depois que eu envio?', 'A equipe técnica de Pernambuco olha as fotos, o vídeo e o relato. Se estiver tudo claro, o pedido é aprovado e aberto no COMBENS. Se faltar alguma coisa, pedimos mais informações.'],
+    ['Quanto tempo demora a análise?', 'Depende da quantidade de pedidos na fila. Pedidos com o som parado ou com gravidade alta são vistos primeiro. Depois de aberto no COMBENS, o prazo depende do atendimento de lá.'],
+    ['O que é o COMBENS?', 'É o sistema da igreja onde as solicitações de bens e serviços são registradas oficialmente. A triagem daqui serve para que só cheguem ao COMBENS pedidos bem explicados, com fotos e vídeo.'],
+    ['Como acompanho o meu pedido?', 'Use o código que aparece ao final do envio (ex.: OS-1234) na página "Acompanhar pedido". Guarde esse código: anote ou mande para você mesmo no WhatsApp.'],
+    ['Perdi o código. E agora?', 'Fale com a equipe técnica informando o nome e o código da igreja. Não envie um pedido novo para o mesmo problema.'],
+    ['A equipe pediu mais informações. O que faço?', 'Abra "Acompanhar pedido", digite o código e responda no espaço que aparece. Você pode mandar fotos novas. Para responder, informe o mesmo WhatsApp usado no envio.'],
+    ['Posso enviar outro pedido para a mesma igreja?', 'Enquanto houver um pedido aberto da igreja, o sistema não deixa abrir outro. Se surgir um problema novo, explique na resposta do pedido aberto ou aguarde ele ser concluído.'],
+    ['Meu pedido foi indeferido. Posso pedir de novo?', 'Sim. Leia o motivo na página de acompanhamento, corrija o que foi apontado (por exemplo, fotos melhores ou um vídeo) e envie um novo pedido.'],
+    ['O vídeo é obrigatório?', 'Não, mas ajuda muito. Um vídeo curto, de até 1 minuto, mostrando o problema acontecendo com o som ligado costuma dispensar novas perguntas.']
+  ];
+%>
+
+<div class="os-portal pt">
+  <%- include('../partials/portal-hero', {
+    heroActive: 'faq',
+    heroKicker: 'Dúvidas',
+    heroTitle: 'Perguntas<br>frequentes',
+    heroLead: 'Como funciona o pedido de sonorização, do envio até o COMBENS.'
+  }) %>
+
+  <main class="pt-main">
+    <div class="pt-faq">
+      <% faq.forEach(function(item, i) { %>
+        <details class="pt-faq-item" <%= i === 0 ? 'open' : '' %>>
+          <summary><%= item[0] %></summary>
+          <p><%= item[1] %></p>
+        </details>
+      <% }) %>
+    </div>
+    <div class="pt-faq-cta">
+      <a class="pt-btn" href="/os/nova">Enviar um pedido</a>
+      <a class="pt-btn-ghost" href="/os/acompanhar">Acompanhar pedido</a>
+    </div>
+  </main>
+</div>
+
+<%- include('../partials/layout-bottom') %>

@@ -1,87 +1,74 @@
 <%- include('../partials/layout-top') %>
 
-<div class="row g-4">
-  <div class="col-12 col-xl-7">
-    <div class="table-card">
-      <div class="table-card-header">
-        <div>
-          <h5 class="mb-1">Usuários pendentes</h5>
-          <p class="text-muted mb-0">Aprovações necessárias para liberar acesso</p>
-        </div>
-        <span class="badge bg-secondary-subtle text-secondary"><%= pending.length %> pendentes</span>
-      </div>
-      <div class="table-wrap">
-        <table class="table table-hover table-premium mb-0">
+<div class="ui-page-head">
+  <div>
+    <h1>Equipe</h1>
+    <p>Quem pode entrar no painel e avaliar pedidos.</p>
+  </div>
+</div>
+
+<div class="ui-grid ui-grid-main">
+  <section class="ui-card">
+    <% if (!users.length) { %>
+      <div class="ui-empty"><strong>Ninguém cadastrado</strong>Crie o primeiro acesso ao lado.</div>
+    <% } else { %>
+      <div class="table-responsive">
+        <table class="table align-middle">
           <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Usuário</th>
-              <th>Perfil</th>
-              <th>Cadastro</th>
-              <th class="text-end">Ação</th>
-            </tr>
+            <tr><th>Nome</th><th>Usuário</th><th>Papel</th><th>Situação</th><th></th></tr>
           </thead>
           <tbody>
-            <% if (pending.length === 0) { %>
+            <% users.forEach(function(u) { %>
               <tr>
-                <td colspan="5" class="text-center py-4 text-muted">Nenhum usuário pendente.</td>
-              </tr>
-            <% } %>
-            <% pending.forEach(function(user) { %>
-              <tr>
-                <td><strong><%= user.name %></strong></td>
-                <td><%= user.username %></td>
-                <td><span class="badge bg-secondary-subtle text-secondary"><%= user.role %></span></td>
-                <td><%= formatDateTime(user.created_at) %></td>
+                <td style="font-weight:700;color:var(--ink)"><%= u.name %></td>
+                <td class="ui-code"><%= u.username %></td>
+                <td><%= u.role === 'admin' ? 'Administrador' : 'Revisor técnico' %></td>
+                <td><span class="ui-status <%= u.is_active ? 't-approved' : 't-done' %>"><%= u.is_active ? 'Ativo' : 'Desativado' %></span></td>
                 <td class="text-end">
-                  <form action="/admin/users/<%= user.id %>/approve" method="post" class="d-inline">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="btn btn-sm btn-success" type="submit">Aprovar</button>
-                  </form>
+                  <% if (currentUser && currentUser.id !== u.id) { %>
+                    <form method="post" action="/admin/users/<%= u.id %>/toggle" class="m-0">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn btn-sm <%= u.is_active ? 'btn-outline-danger' : 'btn-light' %>" type="submit"><%= u.is_active ? 'Desativar' : 'Reativar' %></button>
+                    </form>
+                  <% } else { %>
+                    <span class="text-muted" style="font-size:.82rem">Você</span>
+                  <% } %>
                 </td>
               </tr>
             <% }) %>
           </tbody>
         </table>
       </div>
-    </div>
-  </div>
+    <% } %>
+  </section>
 
-  <div class="col-12 col-xl-5">
-    <div class="table-card">
-      <div class="table-card-header">
-        <div>
-          <h5 class="mb-1">Aprovados recentemente</h5>
-          <p class="text-muted mb-0">Últimos usuários liberados</p>
-        </div>
+  <section class="ui-card">
+    <div class="ui-card-head"><div><h2>Novo acesso</h2><p>A pessoa troca a senha em "Meu perfil" no primeiro acesso.</p></div></div>
+    <form class="ui-card-body d-grid gap-3" method="post" action="/admin/users">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div>
+        <label class="form-label" for="u-name">Nome</label>
+        <input id="u-name" name="name" class="form-control" required>
       </div>
-      <div class="table-wrap">
-        <table class="table table-hover table-premium mb-0">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Aprovado por</th>
-              <th>Data</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% if (recent.length === 0) { %>
-              <tr>
-                <td colspan="3" class="text-center py-4 text-muted">Sem registros recentes.</td>
-              </tr>
-            <% } %>
-            <% recent.forEach(function(user) { %>
-              <tr>
-                <td><strong><%= user.name %></strong></td>
-                <td><%= user.approved_by_name || '-' %></td>
-                <td><%= formatDateTime(user.approved_at) %></td>
-              </tr>
-            <% }) %>
-          </tbody>
-        </table>
+      <div>
+        <label class="form-label" for="u-user">Usuário para entrar</label>
+        <input id="u-user" name="username" class="form-control ui-code" placeholder="ex.: joao.silva" pattern="[a-z0-9._\-]{3,50}" autocapitalize="none" required>
       </div>
-    </div>
-  </div>
+      <div>
+        <label class="form-label" for="u-pass">Senha inicial</label>
+        <input id="u-pass" name="password" type="text" class="form-control" minlength="8" autocomplete="off" required>
+        <div class="form-text">Mínimo de 8 caracteres.</div>
+      </div>
+      <div>
+        <label class="form-label" for="u-role">Papel</label>
+        <select id="u-role" name="role" class="form-select">
+          <option value="revisor">Revisor técnico: avalia pedidos</option>
+          <option value="admin">Administrador: também gerencia equipe e relatórios</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Criar acesso</button>
+    </form>
+  </section>
 </div>
 
 <%- include('../partials/layout-bottom') %>

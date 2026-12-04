@@ -1,0 +1,98 @@
+﻿<%- include('../partials/layout-top') %>
+
+<% const queued = summary.queued || 0; %>
+<% const manual = summary.manual || 0; %>
+<% const sent = summary.sent || 0; %>
+<% const failed = summary.failed || 0; %>
+
+<header class="ui-page-head"><div><h1>Avisos ao pastor</h1><p>Mensagens prontas para enviar ao pastor pelo WhatsApp.</p></div></header>
+
+<div class="dashboard-grid compact mb-4">
+  <div class="stat-card status-amber"><div class="stat-meta"><div class="stat-label">Pendentes</div><div class="stat-value"><%= queued %></div><div class="stat-trend trend-amber">Aguardando envio manual</div></div></div>
+  <div class="stat-card status-green"><div class="stat-meta"><div class="stat-label">Manuais</div><div class="stat-value"><%= manual %></div><div class="stat-trend trend-green">Marcadas no painel</div></div></div>
+  <div class="stat-card status-blue"><div class="stat-meta"><div class="stat-label">Enviadas</div><div class="stat-value"><%= sent %></div><div class="stat-trend trend-blue">Integração futura</div></div></div>
+  <div class="stat-card status-red"><div class="stat-meta"><div class="stat-label">Falhas</div><div class="stat-value"><%= failed %></div><div class="stat-trend trend-red">Revisar contato</div></div></div>
+</div>
+
+<div class="card filter-card mb-4">
+  <div class="card-body">
+    <form class="row g-3 align-items-end" method="get" action="/admin/notifications">
+      <div class="col-12 col-md-3">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+          <option value="">Todos</option>
+          <option value="queued" <%= filters.status === 'queued' ? 'selected' : '' %>>Pendente</option>
+          <option value="manual" <%= filters.status === 'manual' ? 'selected' : '' %>>Manual</option>
+          <option value="sent" <%= filters.status === 'sent' ? 'selected' : '' %>>Enviada</option>
+          <option value="failed" <%= filters.status === 'failed' ? 'selected' : '' %>>Falha</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label">Evento</label>
+        <input type="text" name="event" class="form-control" value="<%= filters.event || '' %>" placeholder="Ex.: REQUEST_OS">
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Busca</label>
+        <input type="text" name="q" class="form-control" value="<%= filters.q || '' %>" placeholder="OS, igreja ou telefone">
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button class="btn btn-primary w-100" type="submit">Filtrar</button>
+        <a class="btn btn-light" href="/admin/notifications">Limpar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="table-card-header">
+    <div>
+      <h5 class="mb-1">Fila de notificações</h5>
+      <p class="text-muted mb-0">Use o botão WhatsApp para abrir a conversa com mensagem pronta.</p>
+    </div>
+    <span class="table-count"><%= notifications.length %> registros</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover table-premium mb-0">
+      <thead>
+        <tr>
+          <th>OS</th>
+          <th>Evento</th>
+          <th>Mensagem</th>
+          <th>Status</th>
+          <th>Data</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!notifications.length) { %>
+          <tr><td colspan="6" class="text-center py-4 text-muted">Nenhuma notificação encontrada.</td></tr>
+        <% } %>
+        <% notifications.forEach(function(item) { %>
+          <tr>
+            <td>
+              <a href="/admin/requests/<%= item.request_id %>" class="link-dark"><strong><%= item.public_code || item.protocol %></strong></a><br>
+              <small><%= item.church_name || item.church_code || '-' %></small>
+            </td>
+            <td><%= item.event %></td>
+            <td class="notification-message"><%= item.message %><br><small class="text-muted">Destino: <%= item.recipient || item.contact || '-' %></small></td>
+            <td><span class="badge bg-secondary-subtle text-secondary"><%= item.status %></span></td>
+            <td><%= formatDateTime(item.created_at) %></td>
+            <td class="text-end">
+              <div class="d-flex justify-content-end gap-2 flex-wrap">
+                <% if (item.recipient || item.contact) { %>
+                  <a class="btn btn-sm btn-success" target="_blank" rel="noopener" href="<%= whatsappUrl(item.recipient || item.contact, item.message) %>">WhatsApp</a>
+                <% } %>
+                <form method="post" action="/admin/notifications/<%= item.id %>/mark-sent">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Marcar enviado</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

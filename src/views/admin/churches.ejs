@@ -1,0 +1,120 @@
+﻿<%- include('../partials/layout-top') %>
+
+<%
+  const view = (filters && filters.view) || 'todas';
+  const q = (filters && filters.q) || '';
+  const missing = function(c) { const m = []; if (!c.district) m.push('Polo'); if (!c.pastor_name) m.push('Pastor'); if (!c.city) m.push('Cidade'); return m; };
+  const counts = {
+    todas: churches.length,
+    abertos: churches.filter(function(c) { return Number(c.open_count) > 0; }).length,
+    faltando: churches.filter(function(c) { return c.is_active && missing(c).length; }).length,
+    inativas: churches.filter(function(c) { return !c.is_active; }).length
+  };
+  const list = churches.filter(function(c) {
+    if (view === 'abertos') return Number(c.open_count) > 0;
+    if (view === 'faltando') return c.is_active && missing(c).length;
+    if (view === 'inativas') return !c.is_active;
+    return true;
+  });
+  const tabs = [
+    { v: 'todas', label: 'Todas' },
+    { v: 'abertos', label: 'Com pedido aberto' },
+    { v: 'faltando', label: 'Faltando dados' },
+    { v: 'inativas', label: 'Inativas' }
+  ];
+  const initials = function(name) {
+    const w = String(name || '').replace(/^ICM\s*/i, '').split(/[\s\-–]+/).filter(Boolean);
+    return ((w[0] || '?')[0] + ((w[1] || '')[0] || '')).toUpperCase();
+  };
+  const qs = function(v) { return '/admin/churches?view=' + v + (q ? '&q=' + encodeURIComponent(q) : ''); };
+  const cities = new Set(churches.map(function(c) { return c.city; }).filter(Boolean)).size;
+%>
+
+<header class="rq-head">
+  <div>
+    <h1>Igrejas</h1>
+    <p><%= counts.todas - counts.inativas %> igrejas ativas em <%= cities %> cidades · o que você editar aqui aparece no formulário do pastor</p>
+  </div>
+  <div class="rq-head-actions">
+    <form class="bk-search" method="get" action="/admin/churches" role="search">
+      <input type="hidden" name="view" value="<%= view %>">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input type="search" name="q" value="<%= q %>" placeholder="Buscar igreja, código, cidade ou pastor" aria-label="Buscar">
+    </form>
+    <a class="btn btn-primary" href="/admin/churches?novo=1">+ Nova igreja</a>
+  </div>
+</header>
+
+<% if (showForm) { %>
+  <section class="ch-form-card" id="form">
+    <header>
+      <h2><%= editing ? 'Editar ' + editing.church_name : 'Nova igreja' %></h2>
+      <a class="ch-close" href="/admin/churches" aria-label="Fechar">✕</a>
+    </header>
+    <form action="/admin/churches" method="post" class="ch-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (editing) { %><input type="hidden" name="id" value="<%= editing.id %>"><% } %>
+      <input type="hidden" name="area" value="<%= editing ? (editing.area || '') : '' %>">
+      <label class="is-sm">Código<input type="text" name="church_code" class="form-control" value="<%= editing ? editing.church_code : '' %>" required></label>
+      <label class="is-lg">Nome da igreja<input type="text" name="church_name" class="form-control" value="<%= editing ? editing.church_name : '' %>" required></label>
+      <label>Cidade<input type="text" name="city" class="form-control" value="<%= editing ? (editing.city || '') : '' %>"></label>
+      <label>Polo<input type="text" name="district" class="form-control" value="<%= editing ? (editing.district || '') : '' %>"></label>
+      <label class="is-lg">Pastor responsável<input type="text" name="pastor_name" class="form-control" value="<%= editing ? (editing.pastor_name || '') : '' %>"></label>
+      <label>WhatsApp<input type="text" name="contact" class="form-control" value="<%= editing ? (editing.contact || '') : '' %>"></label>
+      <div class="ch-form-foot">
+        <label class="ch-check"><input type="checkbox" name="is_active" <%= !editing || editing.is_active ? 'checked' : '' %>> Aparece no formulário do pastor</label>
+        <a class="btn btn-light" href="/admin/churches">Cancelar</a>
+        <button class="btn btn-primary" type="submit"><%= editing ? 'Salvar alterações' : 'Cadastrar igreja' %></button>
+      </div>
+    </form>
+  </section>
+<% } %>
+
+<div class="rq-bar">
+  <nav class="rq-tabs" aria-label="Filtrar igrejas">
+    <% tabs.forEach(function(t) { %>
+      <a class="<%= view === t.v ? 'is-active' : '' %>" href="<%= qs(t.v) %>"><%= t.label %><% if (counts[t.v]) { %><b><%= counts[t.v] %></b><% } %></a>
+    <% }) %>
+  </nav>
+</div>
+
+<section class="rq-card">
+  <% if (!list.length) { %>
+    <div class="bk-empty">
+      <strong><%= q ? 'Nenhuma igreja encontrada' : 'Nenhuma igreja aqui' %></strong>
+      <span><%= q ? 'Tente outro nome, código ou cidade.' : 'Use “Nova igreja” para cadastrar.' %></span>
+    </div>
+  <% } else { %>
+    <ul class="ch-list">
+      <% list.forEach(function(c) { const miss = missing(c); const open = Number(c.open_count) || 0; %>
+        <li class="<%= c.is_active ? '' : 'is-off' %>">
+          <span class="ch-avatar"><%= initials(c.church_name) %></span>
+          <a class="ch-main" href="/admin/churches/<%= encodeURIComponent(c.church_code) %>/history">
+            <strong><%= c.church_name %></strong>
+            <span class="rq-meta">
+              <span class="ui-code"><%= c.church_code %></span>
+              <span><%= c.city || 'sem cidade' %></span>
+              <% if (c.district) { %><span>Polo <%= c.district %></span><% } %>
+            </span>
+            <span class="ch-pastor"><%= c.pastor_name ? 'Pr. ' + c.pastor_name : 'Pastor não informado' %></span>
+          </a>
+          <span class="ch-tags">
+            <% if (!c.is_active) { %><span class="ch-tag is-off">Inativa</span><% } %>
+            <% if (c.is_active && miss.length) { %><span class="ch-tag is-warn">Falta <%= miss.join(', ').toLowerCase() %></span><% } %>
+            <% if (open) { %><span class="ch-tag is-open"><%= open %> em aberto</span><% } %>
+            <span class="ch-total"><%= Number(c.requests_count) || 0 %> pedido<%= Number(c.requests_count) === 1 ? '' : 's' %></span>
+          </span>
+          <span class="ch-actions">
+            <a class="btn btn-sm btn-light" href="/admin/churches?edit=<%= c.id %>#form">Editar</a>
+            <form action="/admin/churches/<%= c.id %>/toggle" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm ch-toggle" type="submit"><%= c.is_active ? 'Inativar' : 'Ativar' %></button>
+            </form>
+          </span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+
+<%- include('../partials/layout-bottom') %>

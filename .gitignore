@@ -5,6 +5,10 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
+deploy/app.env
+deploy/db.env
 
 # Runtime uploads
 uploads/

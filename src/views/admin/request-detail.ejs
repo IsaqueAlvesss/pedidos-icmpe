@@ -1,260 +1,446 @@
 ﻿<%- include('../partials/layout-top') %>
 
-<% const topFiles = files.slice(0, 3); %>
-<% const budgetValues = [request.budget_value_1, request.budget_value_2, request.budget_value_3]; %>
+<%
+  const code = request.public_code || request.protocol;
+  const st = request.status;
+  const idx = flowIndex(st);
+  const isRejected = st === 'RECUSADO';
+  const inTriage = ['ABERTA', 'PENDENTE', 'EM_ANALISE', 'ORCAMENTANDO', 'NECESSITA_AJUSTES'].includes(st);
+  const isNew = ['ABERTA', 'PENDENTE'].includes(st);
+  const isApproved = ['APROVADA_PARA_COMBENS', 'PRONTA_PARA_COMBENS', 'ENVIADA_AO_PRESBITERIO', 'APROVADO'].includes(st);
 
-<div class="row g-4">
-  <div class="col-12 col-xxl-8">
-    <div class="card section-card request-hero">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
-          <div>
-            <div class="eyebrow">Protocolo</div>
-            <h3 class="mb-2 request-protocol"><%= request.protocol %></h3>
-            <span class="badge status-<%= request.status.toLowerCase() %> request-status"><%= request.status %></span>
-          </div>
-          <div class="text-end">
-            <div class="eyebrow">Criada em</div>
-            <div class="fw-semibold"><%= formatDateTime(request.created_at) %></div>
-            <div class="text-muted small mt-1">Catálogo: <strong><%= request.catalog_code || '-' %></strong></div>
-          </div>
-        </div>
+  const photoLabels = ['A igreja', 'O equipamento', 'O defeito'];
+  const imageFiles = files.filter(function(f) { return f.mime_type && f.mime_type.startsWith('image/'); });
+  const videoFiles = files.filter(function(f) { return f.mime_type && f.mime_type.startsWith('video/'); });
+  const otherFiles = files.filter(function(f) { return !f.mime_type || (!f.mime_type.startsWith('image/') && !f.mime_type.startsWith('video/')); });
 
-        <div class="divider"></div>
+  let embedUrl = null;
+  if (request.video_link) {
+    const link = String(request.video_link);
+    const yt = link.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    const drive = link.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
+    if (yt) embedUrl = 'https://www.youtube-nocookie.com/embed/' + yt[1];
+    else if (drive) embedUrl = 'https://drive.google.com/file/d/' + drive[1] + '/preview';
+  }
+  const safeLink = request.video_link && /^https?:\/\//i.test(request.video_link) ? request.video_link : null;
+  const videoCount = videoFiles.length + (request.video_link ? 1 : 0);
 
-        <div class="info-grid">
-          <div class="info-tile">
-            <div class="label">Solicitante</div>
-            <div><%= request.requester_name %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Usuário cadastrado</div>
-            <div><%= request.requester_user_name || '-' %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Pastor responsavel</div>
-            <div><%= request.pastor_name %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Igreja</div>
-            <div><%= request.church_name || '-' %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Código da igreja</div>
-            <div><%= request.church_code %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Contato</div>
-            <div><%= request.contact %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Cidade/Polo</div>
-            <div><%= request.city %> - <%= request.district %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Área</div>
-            <div><%= request.area || '-' %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Categoria</div>
-            <div><%= formatCategory(request.category) %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Prioridade</div>
-            <div><%= formatPriority(request.priority) %></div>
-          </div>
-          <div class="info-tile">
-            <div class="label">Data necessaria</div>
-            <div><%= formatDate(request.needed_date) %></div>
-          </div>
-        </div>
+  const needLabels = { Manutencao: 'Manutenção', Aquisicao: 'Aquisição', Instalacao: 'Instalação' };
+  const soundLabels = { Funcionando: 'Funcionando, com defeito', Parcial: 'Funciona só em parte', 'Sem som': 'Sem som', 'Nao informado': 'Não informado' };
+  const freqLabels = { Sempre: 'Em todo culto', 'Alguns cultos': 'Em alguns cultos', Eventual: 'De vez em quando', 'Nao informado': 'Não informado' };
 
-        <div class="divider"></div>
-
-        <div>
-          <div class="label">Descrição detalhada</div>
-          <p class="text-muted mb-0"><%= request.description %></p>
-        </div>
-      </div>
-    </div>
-
-    <div class="card section-card mt-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center">
-          <div>
-            <h5 class="mb-1">Orçamentos anexados</h5>
-            <p class="text-muted mb-0">Arquivos enviados para comparação e validação</p>
-          </div>
-          <span class="badge bg-secondary-subtle text-secondary"><%= files.length %> arquivos</span>
-        </div>
-        <div class="file-grid mt-3">
-          <% files.forEach(function(file) { %>
-            <div class="file-card">
-              <div class="file-icon <%= file.mime_type && file.mime_type.startsWith('image/') ? 'is-image' : '' %>">
-                <% if (file.mime_type && file.mime_type.startsWith('image/')) { %>
-                  <img src="/files/<%= file.id %>/download" alt="<%= file.original_name %>" />
-                <% } else { %>
-                  <span>PDF</span>
-                <% } %>
-              </div>
-              <div class="file-meta">
-                <div class="file-name"><%= file.original_name %></div>
-                <div class="file-size"><%= Math.round(file.size_bytes / 1024) %> KB</div>
-              </div>
-              <div class="file-actions">
-                <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-light">Visualizar</a>
-                <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-outline-primary">Download</a>
-              </div>
-            </div>
-          <% }) %>
-        </div>
-      </div>
-    </div>
-
-    <div class="card section-card mt-4">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="mb-1">Comparação dos 3 Orçamentos</h5>
-            <p class="text-muted mb-0">Visão rápida dos três primeiros anexos</p>
-          </div>
-          <% if (files.length < 3) { %>
-            <span class="badge bg-warning-subtle text-warning">Menos de 3 orçamentos</span>
-          <% } else { %>
-            <span class="badge bg-success-subtle text-success">3 orçamentos prontos</span>
-          <% } %>
-        </div>
-        <div class="comparison-grid mt-3">
-          <% if (topFiles.length === 0) { %>
-            <div class="empty-card">Nenhum orçamento disponível para comparação.</div>
-          <% } %>
-          <% topFiles.forEach(function(file, index) { %>
-            <div class="comparison-card">
-            <div class="comparison-header">
-              <span class="comparison-step">Orçamento <%= index + 1 %></span>
-              <span class="comparison-size"><%= Math.round(file.size_bytes / 1024) %> KB</span>
-            </div>
-            <div class="comparison-preview">
-                <% if (file.mime_type && file.mime_type.startsWith('image/')) { %>
-                  <img src="/files/<%= file.id %>/download" alt="<%= file.original_name %>" />
-                <% } else { %>
-                  <div class="pdf-preview">PDF</div>
-                <% } %>
-            </div>
-            <div class="comparison-name"><%= file.original_name %></div>
-            <div class="comparison-value"><%= formatCurrency(budgetValues[index]) %></div>
-            <div class="comparison-actions">
-              <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-light">Visualizar</a>
-              <a href="/files/<%= file.id %>/download" class="btn btn-sm btn-outline-primary">Download</a>
-            </div>
-            </div>
-          <% }) %>
-        </div>
-      </div>
-    </div>
-
-    <div class="card section-card mt-4">
-      <div class="card-body">
-        <h5 class="mb-3">Histórico da Solicitação</h5>
-        <div class="timeline">
-          <div class="timeline-item">
-            <div class="timeline-dot"></div>
-            <div>
-              <div class="timeline-title">Criada</div>
-              <div class="timeline-meta"><%= formatDateTime(request.created_at) %></div>
-              <span class="badge bg-secondary-subtle text-secondary">Abertura</span>
-            </div>
-          </div>
-          <div class="timeline-item">
-            <div class="timeline-dot is-info"></div>
-            <div>
-              <div class="timeline-title">Em revisão</div>
-              <div class="timeline-meta"><%= request.status === 'PENDENTE' ? 'Em andamento' : 'Concluída' %></div>
-              <span class="badge bg-info-subtle text-info">Revisão</span>
-            </div>
-          </div>
-          <div class="timeline-item">
-            <div class="timeline-dot is-success"></div>
-            <div>
-              <div class="timeline-title">Aprovada</div>
-              <div class="timeline-meta"><%= formatDateTime(request.approved_at) %></div>
-              <span class="badge bg-success-subtle text-success">Aprovação</span>
-            </div>
-          </div>
-          <div class="timeline-item">
-            <div class="timeline-dot is-danger"></div>
-            <div>
-              <div class="timeline-title">Recusada</div>
-              <div class="timeline-meta"><%= request.status === 'RECUSADO' ? formatDateTime(request.updated_at) : '-' %></div>
-              <span class="badge bg-danger-subtle text-danger">Recusa</span>
-            </div>
-          </div>
-          <div class="timeline-item">
-            <div class="timeline-dot is-brand"></div>
-            <div>
-              <div class="timeline-title">Catalogada</div>
-              <div class="timeline-meta"><%= request.catalog_code ? request.catalog_code : '-' %></div>
-              <span class="badge bg-primary-subtle text-primary">Catálogo</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  const steps = [
+    { key: 'ABERTA', label: 'Recebida' },
+    { key: 'EM_ANALISE', label: 'Em análise' },
+    { key: 'NECESSITA_AJUSTES', label: 'Aguardando pastor' },
+    { key: 'APROVADA_PARA_COMBENS', label: 'Aprovada' },
+    { key: 'OS_COMBENS_GERADA', label: 'COMBENS aberto' },
+    { key: 'CONCLUIDA', label: 'Concluída' }
+  ];
+  const queuedNotes = notifications.filter(function(n) { return n.status === 'queued'; });
+  const pastorWa = whatsappUrl(request.contact, `A Paz do Senhor, pastor! Sou da equipe técnica de sonorização da ICM Pernambuco e falo sobre o pedido ${code} (${request.church_name || ''}).`);
+  const adjustChips = [
+    ['Vídeo do problema', 'Envie um vídeo curto (até 1 minuto) mostrando o problema acontecendo, com o som ligado.'],
+    ['Foto da mesa', 'Envie uma foto de perto da mesa de som, mostrando o modelo e as conexões atrás.'],
+    ['Fotos das caixas', 'Envie fotos das caixas de som e dos retornos, mostrando onde estão e os cabos ligados.'],
+    ['Cabos', 'Envie fotos de perto dos cabos e conectores onde o problema aparece.'],
+    ['Modelo', 'Informe a marca e o modelo do equipamento com defeito (fica numa etiqueta atrás ou embaixo).']
+  ];
+  const opinionChips = [
+    ['Caixa com defeito', 'Caixa de som com defeito confirmado no vídeo (corte/chiado). Solicitar manutenção ou troca.'],
+    ['Mesa com defeito', 'Mesa de som com falha em canais confirmada nas evidências. Solicitar manutenção.'],
+    ['Microfones', 'Microfones sem fio com falha/interferência. Solicitar manutenção ou reposição.'],
+    ['Cabeamento', 'Cabos e conectores danificados. Solicitar substituição do cabeamento.'],
+    ['Equipamento insuficiente', 'O sistema atual não atende ao tamanho do templo. Solicitar aquisição de equipamento.'],
+    ['Instalação nova', 'Templo sem sonorização instalada. Solicitar projeto e instalação.']
+  ];
+  const rejectChips = [
+    ['Não é sonorização', 'O pedido não trata de sonorização. Procure o setor responsável.'],
+    ['Resolve localmente', 'O problema pode ser resolvido localmente com ajuste simples, sem abertura no COMBENS. A equipe orientará o pastor.'],
+    ['Repetido', 'Já existe outro pedido para o mesmo problema desta igreja.'],
+    ['Sem resposta', 'Não recebemos as informações solicitadas a tempo. Abra um novo pedido quando puder enviá-las.']
+  ];
+%>
+<div class="ui-bleed">
+<% const isUrgent = !!request.urgent_at && !['CONCLUIDA', 'RECUSADO'].includes(request.status); %>
+<% if (typeof fila !== 'undefined' && fila) { %>
+  <div class="fila-bar">
+    <span class="fila-pos"><b>Avaliando a fila</b><%= fila.position ? ' · pedido ' + fila.position + ' de ' + fila.total : ' · ' + fila.total + ' na fila' %></span>
+    <span class="fila-actions">
+      <% if (fila.nextId) { %><a class="btn btn-sm btn-light" href="/admin/requests/<%= fila.nextId %>?fila=1">Pular →</a><% } %>
+      <a class="btn btn-sm btn-light" href="/admin/requests/<%= request.id %>">Sair da fila</a>
+    </span>
   </div>
+<% } %>
+<% if (isUrgent) { %>
+  <div class="urgent-banner" role="alert">
+    <span class="urgent-tag">URGENTE</span>
+    <span><b>Motivo:</b> <%= request.urgent_reason || '-' %></span>
+    <span class="urgent-since">desde <%= formatDateTime(request.urgent_at) %></span>
+  </div>
+<% } %>
 
-  <div class="col-12 col-xxl-4">
-    <div class="card section-card">
-      <div class="card-body">
-        <h6 class="text-uppercase text-muted">Checklist de validação</h6>
-        <ul class="checklist checklist-premium">
-          <li>3 orçamentos anexados</li>
-          <li>Categoria e prioridade conferidas</li>
-          <li>Descrição revisada</li>
-          <li>Contato e cidade confirmados</li>
-        </ul>
+<div class="tri">
+  <div class="tri-left">
+    <header class="tri-head">
+      <a class="tri-back" href="/admin/requests" data-back>← Voltar à lista</a>
+      <h1><%= request.church_name || 'Igreja sem nome' %></h1>
+      <% if (request.church_code) { %><a class="tri-history-link" href="/admin/churches/<%= encodeURIComponent(request.church_code) %>/history">Ver todos os pedidos desta igreja</a><% } %>
+      <div class="tri-meta">
+        <span class="ui-code"><%= code %></span>
+        <%- statusPill(st) %>
+        <span>Gravidade <%- sevTag(request.issue_severity) %></span>
+        <span><%= request.city || '-' %><%= request.district ? ' · Polo ' + request.district : '' %></span>
+        <span>Recebido <%= formatDateTime(request.created_at) %><%= request.requester_name ? ' · preenchido por ' + request.requester_name : '' %></span>
       </div>
-    </div>
+      <ol class="tri-steps" aria-label="Etapas">
+        <% steps.forEach(function(step, i) {
+             let cls = '';
+             if (!isRejected) {
+               if (i < idx) cls = 'is-done';
+               if (i === idx) cls = 'is-current';
+             }
+        %><li class="<%= cls %>"><%= step.label %></li><% }) %>
+        <% if (isRejected) { %><li class="is-rejected">Indeferida</li><% } %>
+      </ol>
+      <div class="tri-tools">
+        <% if (pastorWa) { %><a class="btn btn-light btn-sm" href="<%= pastorWa %>" target="_blank" rel="noopener">WhatsApp do pastor</a><% } %>
+        <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/pdf">Baixar PDF</a>
+        <button class="btn btn-light btn-sm" type="button" data-copy-target="#combens-summary" data-copy-done="Resumo copiado!">Copiar resumo para o COMBENS</button>
+      </div>
+      <%
+        const equipLines = [
+          request.equipment_console ? 'Mesa: ' + request.equipment_console : '',
+          request.equipment_speakers ? 'Caixas: ' + request.equipment_speakers : '',
+          request.equipment_microphones ? 'Microfones: ' + request.equipment_microphones : ''
+        ].filter(Boolean);
+        const summaryLines = [
+          'SOLICITAÇÃO DE SONORIZAÇÃO - ICM PERNAMBUCO',
+          'OS: ' + code + ' (protocolo ' + request.protocol + ')',
+          'Igreja: ' + (request.church_name || '-') + ' - código ' + (request.church_code || '-'),
+          'Cidade: ' + (request.city || '-') + (request.district ? ' - Polo ' + request.district : ''),
+          'Pastor: ' + (request.pastor_name || '-') + ' - ' + (request.contact || '-'),
+          'Tipo: ' + (needLabels[request.sound_need_type] || request.sound_need_type || '-') + ' | Gravidade: ' + (severityInfo(request.issue_severity).label || '-'),
+          '', 'PROBLEMA:', request.description || '-'
+        ];
+        if (request.church_needs) summaryLines.push('', 'NECESSIDADE DA IGREJA:', request.church_needs);
+        if (equipLines.length) summaryLines.push('', 'EQUIPAMENTO ATUAL:', ...equipLines);
+        if (request.planning_year) summaryLines.push('', 'PLANEJAMENTO:', request.planning_year + ' · ' + (request.planning_semester ? request.planning_semester + 'º semestre' : 'semestre a definir'));
+        if (request.public_technical_note) summaryLines.push('', 'MENSAGEM DA EQUIPE:', request.public_technical_note);
+        if (request.technical_opinion) summaryLines.push('', 'PARECER TÉCNICO:', request.technical_opinion);
+        summaryLines.push('', 'Evidências (fotos/vídeo) no painel de triagem da ICM PE.');
+        const combensSummary = summaryLines.join(String.fromCharCode(10));
+      %>
+      <textarea id="combens-summary" class="visually-hidden" readonly tabindex="-1" aria-hidden="true"><%= combensSummary %></textarea>
+    </header>
 
-    <div class="card section-card mt-4 action-panel">
-      <div class="card-body">
-        <h5 class="mb-3">Ações da administração</h5>
-        <% if (request.status !== 'PENDENTE') { %>
-          <div class="alert alert-info">Esta solicitação ja foi analisada.</div>
+    <section class="tri-section">
+      <h2>Vídeo <small><%= videoCount ? videoCount + ' enviado(s)' : 'nenhum enviado' %></small></h2>
+      <% videoFiles.forEach(function(file) { %>
+        <div class="tri-video"><video controls preload="metadata" playsinline src="/files/<%= file.id %>/download"></video></div>
+        <div class="tri-video-cap">
+          <span>Arquivo enviado pelo pastor · <%= (file.size_bytes / (1024 * 1024)).toFixed(1) %> MB</span>
+          <a href="/files/<%= file.id %>/download" target="_blank" rel="noopener">Abrir em nova aba</a>
+        </div>
+      <% }) %>
+      <% if (request.video_link) { %>
+        <% if (embedUrl) { %>
+          <div class="tri-video"><iframe src="<%= embedUrl %>" title="Vídeo enviado por link" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
         <% } %>
-
-        <form action="/admin/requests/<%= request.id %>/approve" method="post" class="mb-4">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="mb-3">
-            <label class="form-label">Notas da administração</label>
-            <textarea name="admin_notes" class="form-control form-control-lg" rows="3"><%= request.admin_notes || '' %></textarea>
-          </div>
-          <button class="btn btn-success btn-lg w-100" type="submit" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>>Aprovar e catalogar</button>
-        </form>
-
-        <form action="/admin/requests/<%= request.id %>/reject" method="post">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="mb-3">
-            <label class="form-label">Motivo da recusa</label>
-            <textarea name="rejected_reason" class="form-control form-control-lg" rows="3" required <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>><%= request.rejected_reason || '' %></textarea>
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Notas adicionais</label>
-            <textarea name="admin_notes" class="form-control" rows="2" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>><%= request.admin_notes || '' %></textarea>
-          </div>
-          <button class="btn btn-outline-danger btn-lg w-100" type="submit" <%= request.status !== 'PENDENTE' ? 'disabled' : '' %>>Recusar solicitação</button>
-        </form>
-
-        <div class="divider"></div>
-
-        <div class="small text-muted">
-          Catalogacao: <strong><%= request.catalog_code || '-' %></strong><br>
-          Aprovado por: <strong><%= request.approved_by_name || '-' %></strong><br>
-          Data: <strong><%= formatDateTime(request.approved_at) %></strong>
+        <div class="tri-video-cap">
+          <span><%= embedUrl ? 'Link enviado pelo pastor' : 'O pastor enviou um link que não abre aqui' %></span>
+          <% if (safeLink) { %><a href="<%= safeLink %>" target="_blank" rel="noopener noreferrer">Abrir link original</a><% } %>
         </div>
+      <% } %>
+      <% if (!videoCount) { %>
+        <div class="tri-novideo">Sem vídeo. Se as fotos não bastarem, use “Pedir mais informações” e peça um vídeo curto do defeito.</div>
+      <% } %>
+    </section>
+
+    <section class="tri-section">
+      <h2>Fotos <small><%= imageFiles.length %> · clique para ampliar</small></h2>
+      <% if (!imageFiles.length) { %>
+        <p class="text-muted m-0">Nenhuma foto.</p>
+      <% } else { %>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <% imageFiles.forEach(function(file, i) { %>
+            <a class="btn btn-light btn-sm" href="/files/<%= file.id %>/download?attachment=1">Baixar foto <%= i + 1 %> · <%= file.original_name %></a>
+          <% }) %>
+        </div>
+        <p class="form-text">Baixe as fotos originais para anexar ao COMBENS do Presbit?rio.</p>
+        <div class="tri-photos">
+          <% imageFiles.forEach(function(file, i) { const label = i < 3 ? photoLabels[i] : 'Foto complementar'; %>
+            <a class="tri-photo" href="/files/<%= file.id %>/download" data-lightbox data-caption="<%= label %>">
+              <img src="/files/<%= file.id %>/download" alt="<%= label %>" loading="lazy">
+              <span><%= label %></span>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
+      <% if (otherFiles.length) { %>
+        <div class="tri-files">
+          <% otherFiles.forEach(function(file) { %><a href="/files/<%= file.id %>/download" target="_blank" rel="noopener"><%= file.original_name %></a><% }) %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="tri-section">
+      <h2>Relato do pastor <small><%= request.pastor_name || '-' %> · <%= request.contact || '-' %></small></h2>
+      <p class="tri-quote"><%= request.description || 'Sem descrição.' %></p>
+      <% if (request.church_needs) { %>
+        <p class="tri-sub">O que a igreja precisa</p>
+        <p class="tri-quote tri-needs"><%= request.church_needs %></p>
+      <% } %>
+      <% if (request.previous_attempts) { %>
+        <p class="tri-sub">Tentativas de conserto</p>
+        <p class="tri-quote"><%= request.previous_attempts %></p>
+      <% } %>
+      <div class="tri-facts">
+        <div class="tri-fact"><span>Precisa de</span><b><%= needLabels[request.sound_need_type] || request.sound_need_type || '-' %></b></div>
+        <div class="tri-fact"><span>Som hoje</span><b><%= soundLabels[request.current_sound_status] || request.current_sound_status || '-' %></b></div>
+        <div class="tri-fact"><span>Acontece</span><b><%= freqLabels[request.issue_frequency] || request.issue_frequency || '-' %></b></div>
+        <div class="tri-fact"><span>Código da igreja</span><b class="ui-code"><%= request.church_code || '-' %></b></div>
+        <% if (request.equipment_console) { %><div class="tri-fact"><span>Mesa</span><b><%= request.equipment_console %></b></div><% } %>
+        <% if (request.equipment_speakers) { %><div class="tri-fact"><span>Caixas</span><b><%= request.equipment_speakers %></b></div><% } %>
+        <% if (request.equipment_microphones) { %><div class="tri-fact"><span>Microfones</span><b><%= request.equipment_microphones %></b></div><% } %>
       </div>
-    </div>
+    </section>
+
+    <section class="tri-section" style="border-bottom:0">
+      <h2>Histórico</h2>
+      <% if (!updates.length) { %>
+        <p class="text-muted m-0">Nenhum registro.</p>
+      <% } else { %>
+        <ul class="tri-timeline">
+          <% updates.forEach(function(u) { %>
+            <li class="<%= u.author_type === 'pastor' ? 'is-pastor' : '' %>">
+              <div class="tl-who"><b><%= u.author_name || u.author_type %></b><%= formatDateTime(u.created_at) %></div>
+              <div class="tl-msg"><%= u.message %></div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
   </div>
+
+  <aside class="tri-right" aria-label="Decisão">
+    <div class="tri-decide">
+      <h2>Decisão</h2>
+
+      <% if (isNew) { %>
+        <form class="tri-block" method="post" action="/admin/requests/<%= request.id %>/os-action">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+          <input type="hidden" name="action" value="start_analysis">
+          <span style="font-size:.88rem">Ninguém começou a analisar este pedido.</span>
+          <button class="btn btn-primary" type="submit">Assumir análise</button>
+        </form>
+      <% } %>
+
+      <% if (st === 'NECESSITA_AJUSTES') { %>
+        <div class="tri-result r-waiting">
+          <strong>Aguardando o pastor</strong>
+          <%= request.adjustment_request || '-' %>
+        </div>
+      <% } %>
+
+      <% if (inTriage) { %>
+        <% const approveReady = checklist.photos_ok && checklist.church_ok && checklist.problem_ok; %>
+        <form class="tri-block" method="post" action="/admin/requests/<%= request.id %>/os-action">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+          <input type="hidden" name="action" value="approve_combens">
+          <div class="tri-checks" data-approve-checks>
+            <label class="tri-check"><input type="checkbox" name="photos_ok" <%= checklist.photos_ok ? 'checked' : '' %>> Fotos e vídeo bastam para avaliar</label>
+            <label class="tri-check"><input type="checkbox" name="church_ok" <%= checklist.church_ok ? 'checked' : '' %>> Igreja e pastor conferidos</label>
+            <label class="tri-check"><input type="checkbox" name="problem_ok" <%= checklist.problem_ok ? 'checked' : '' %>> O problema aparece nas evidências</label>
+          </div>
+          <div>
+            <label class="form-label" for="opinion">Parecer técnico</label>
+            <textarea id="opinion" name="technical_opinion" rows="3" class="form-control" placeholder="Ex.: alto-falante da caixa esquerda danificado; trocar. Mesa ok."><%= request.technical_opinion || '' %></textarea>
+            <div class="tri-chips mt-2"><% opinionChips.forEach(function(c) { %><button type="button" data-template-target="technical_opinion" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+            <div class="form-text">Sai no PDF do pedido.</div>
+          </div>
+          <button class="btn btn-success" type="submit" data-approve-btn <%= approveReady ? '' : 'disabled' %>>Aprovar para o COMBENS</button>
+        </form>
+
+        <div class="tri-actions">
+          <button class="btn btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#ask-panel" aria-expanded="false" aria-controls="ask-panel">Pedir mais informações <small>▾</small></button>
+          <form id="ask-panel" class="collapse" method="post" action="/admin/requests/<%= request.id %>/os-action">
+            <div class="tri-block tri-panel">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+              <input type="hidden" name="action" value="request_adjustments">
+              <div class="tri-chips"><% adjustChips.forEach(function(c) { %><button type="button" data-template-target="adjustment_request" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+              <textarea name="adjustment_request" rows="4" class="form-control" placeholder="O que o pastor precisa enviar" required></textarea>
+              <button class="btn btn-warning" type="submit">Enviar ao pastor</button>
+            </div>
+          </form>
+
+          <button class="btn btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#reject-panel" aria-expanded="false" aria-controls="reject-panel">Indeferir <small>▾</small></button>
+          <form id="reject-panel" class="collapse" method="post" action="/admin/requests/<%= request.id %>/os-action">
+            <div class="tri-block tri-panel">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+              <input type="hidden" name="action" value="reject">
+              <div class="tri-chips"><% rejectChips.forEach(function(c) { %><button type="button" data-template-target="rejected_reason" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+              <textarea name="rejected_reason" rows="3" class="form-control" placeholder="Motivo (o pastor vai ler)" required></textarea>
+              <button class="btn btn-outline-danger" type="submit">Indeferir pedido</button>
+            </div>
+          </form>
+        </div>
+      <% } %>
+
+      <% if (isApproved) { %>
+        <div class="tri-result r-approved">
+          <strong>Aprovado na triagem</strong>
+          <%= request.approved_by_name || '' %><%= request.approved_at ? ', ' + formatDateTime(request.approved_at) : '' %>
+        </div>
+        <form class="tri-block" method="post" action="/admin/requests/<%= request.id %>/os-action">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+          <input type="hidden" name="action" value="register_combens">
+          <label class="form-label m-0" for="combens_code">Código gerado no COMBENS</label>
+          <input id="combens_code" name="combens_code" class="form-control ui-code" required>
+          <button class="btn btn-primary" type="submit">Registrar código</button>
+        </form>
+      <% } %>
+
+      <% if (st === 'OS_COMBENS_GERADA') { %>
+        <div class="tri-result r-combens">
+          <strong>Aberto no COMBENS</strong>
+          <span class="ui-code"><%= request.combens_code || '-' %></span><%= request.combens_opened_at ? ' · ' + formatDateTime(request.combens_opened_at) : '' %>
+          <% if (request.combens_opened_at) { const cd = Math.floor((Date.now() - new Date(request.combens_opened_at).getTime()) / 86400000); %>
+            <span class="tri-days <%= cd > 30 ? 'is-late' : '' %>">Aberto há <%= cd %> dia<%= cd === 1 ? '' : 's' %><%= cd > 30 ? ' · passou de 30 dias' : '' %></span>
+          <% } %>
+        </div>
+        <form method="post" action="/admin/requests/<%= request.id %>/os-action">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+          <input type="hidden" name="action" value="complete">
+          <button class="btn btn-light w-100" type="submit">Marcar como concluído</button>
+        </form>
+      <% } %>
+
+      <% if (st === 'CONCLUIDA') { %>
+        <div class="tri-result r-done"><strong>Concluído</strong><% if (request.combens_code) { %>COMBENS <span class="ui-code"><%= request.combens_code %></span><% } %></div>
+      <% } %>
+
+      <% if (isRejected) { %>
+        <div class="tri-result r-rejected"><strong>Indeferido</strong><%= request.rejected_reason || 'Sem motivo registrado.' %></div>
+      <% } %>
+
+      <% if (request.technical_opinion && !inTriage) { %>
+        <div class="tri-block">
+          <span class="form-label m-0">Parecer técnico</span>
+          <span style="white-space:pre-line;font-size:.88rem"><%= request.technical_opinion %></span>
+        </div>
+      <% } %>
+
+      <% if (typeof urgentOn !== 'undefined' && urgentOn && !['CONCLUIDA', 'RECUSADO'].includes(request.status)) { %>
+        <div class="tri-block">
+          <% if (isUrgent) { %>
+            <form method="post" action="/admin/requests/<%= request.id %>/urgente" class="m-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+              <input type="hidden" name="urgent" value="0">
+              <button class="btn btn-light w-100" type="submit">Tirar a urgência</button>
+            </form>
+          <% } else { %>
+            <button class="btn btn-outline-danger w-100" type="button" data-bs-toggle="collapse" data-bs-target="#urgent-panel" aria-expanded="false" aria-controls="urgent-panel">Marcar como urgente</button>
+            <form id="urgent-panel" class="collapse" method="post" action="/admin/requests/<%= request.id %>/urgente">
+              <div class="tri-panel mt-2">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+                <input type="hidden" name="urgent" value="1">
+                <label class="form-label" for="urgent_reason">Por que é urgente?</label>
+                <input id="urgent_reason" name="urgent_reason" class="form-control" maxlength="255" placeholder="Ex.: congresso na igreja dia 20, igreja sem som nenhum" required>
+                <button class="btn btn-danger w-100 mt-2" type="submit">Marcar urgente</button>
+              </div>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+
+      <div class="tri-block" id="planejamento">
+        <h2 class="h6">Planejamento e mensagem ao pastor</h2>
+        <% if (planningOn) { %>
+          <form method="post" action="/admin/requests/<%= request.id %>/planning">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <label for="planning-year" class="form-label">Ano de atendimento</label>
+            <input id="planning-year" name="planning_year" type="number" min="2020" max="2100" class="form-control" placeholder="2027" value="<%= request.planning_year || '' %>">
+            <label for="planning-semester" class="form-label mt-2">Semestre</label>
+            <select id="planning-semester" name="planning_semester" class="form-select">
+              <option value="">A definir</option>
+              <option value="1" <%= Number(request.planning_semester) === 1 ? 'selected' : '' %>>1º semestre</option>
+              <option value="2" <%= Number(request.planning_semester) === 2 ? 'selected' : '' %>>2º semestre</option>
+            </select>
+            <label for="public-note" class="form-label mt-2">Mensagem pública da equipe</label>
+            <textarea id="public-note" name="public_technical_note" class="form-control" rows="4" maxlength="4000" placeholder="Ex.: Prioridade de 2027. Troca das caixas prevista para o 1º semestre."><%= request.public_technical_note || '' %></textarea>
+            <p class="form-text">O pastor verá a mensagem e o período. É uma previsão de atendimento. Para remover o período, deixe ano e semestre vazios.</p>
+            <button class="btn btn-primary" type="submit">Salvar planejamento</button>
+          </form>
+          <a href="/admin/priorities">Ver prioridades dos aprovados</a>
+        <% } else { %><p>Planejamento indisponível até a atualização do banco pela administração.</p><% } %>
+      </div>
+      <div class="tri-block nt-block" id="notas">
+        <span class="form-label m-0">Anotações da equipe <small class="nt-private">só a equipe vê</small></span>
+        <% if (!notesOn) { %>
+          <p class="nt-off">Para usar as anotações, rode a migração <code>2026-12-04-notas-e-manutencao.sql</code>.</p>
+        <% } else { %>
+          <form method="post" action="/admin/requests/<%= request.id %>/notes" class="nt-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+            <textarea name="body" rows="2" maxlength="4000" class="form-control" placeholder="Ex.: liguei pro pastor, ele manda o vídeo na sexta" required></textarea>
+            <button class="btn btn-sm btn-primary" type="submit">Salvar anotação</button>
+          </form>
+          <% if (notes.length) { %>
+            <ul class="nt-list">
+              <% notes.forEach(function(n) { const mine = currentUser && (n.user_id === currentUser.id || currentUser.role === 'admin'); %>
+                <li>
+                  <p><%= n.body %></p>
+                  <small><%= n.author_name || 'Equipe' %> · <%= formatDateTime(n.created_at) %></small>
+                  <% if (mine) { %>
+                    <form method="post" action="/admin/notes/<%= n.id %>/delete" class="m-0">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="nt-del" type="submit" title="Apagar anotação" aria-label="Apagar anotação">✕</button>
+                    </form>
+                  <% } %>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        <% } %>
+      </div>
+
+      <% if (request.church_code) { %>
+        <div class="tri-block">
+          <span class="form-label m-0">Manutenção na igreja</span>
+          <% if (typeof linkedMaint !== 'undefined' && linkedMaint.length) { %>
+            <ul class="nt-maint">
+              <% linkedMaint.forEach(function(m) { %><li><b><%= m.kind %></b> · <%= m.equipment %> · <%= formatDate(m.done_at) %></li><% }) %>
+            </ul>
+          <% } %>
+          <a class="btn btn-sm btn-light w-100" href="/admin/churches/<%= encodeURIComponent(request.church_code) %>/history?pedido=<%= request.id %>#manutencao">+ Registrar o que foi feito</a>
+        </div>
+      <% } %>
+
+      <% if (queuedNotes.length) { const n = queuedNotes[0]; const link = whatsappUrl(n.recipient, n.message); %>
+        <div class="tri-block">
+          <span class="form-label m-0">Aviso para enviar ao pastor</span>
+          <div class="tri-note">
+            <p><%= n.message %></p>
+            <div class="tri-note-actions">
+              <% if (link) { %><a class="btn btn-sm btn-success" href="<%= link %>" target="_blank" rel="noopener">Enviar no WhatsApp</a><% } %>
+              <form method="post" action="/admin/notifications/<%= n.id %>/mark-sent" class="m-0">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+                <button class="btn btn-sm btn-light" type="submit">Já enviei</button>
+              </form>
+            </div>
+          </div>
+          <% if (queuedNotes.length > 1) { %>
+            <form method="post" action="/admin/requests/<%= request.id %>/notifications/clear-old" class="m-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
+              <button class="tri-linkbtn" type="submit">Descartar <%= queuedNotes.length - 1 %> aviso<%= queuedNotes.length - 1 === 1 ? '' : 's' %> antigo<%= queuedNotes.length - 1 === 1 ? '' : 's' %></button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  </aside>
+</div>
+
 </div>
 
 <%- include('../partials/layout-bottom') %>
-

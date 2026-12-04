@@ -11,7 +11,16 @@ const allowedMime = [
 
 const allowedExt = ['.pdf', '.jpg', '.jpeg', '.png'];
 
-function createUploader(uploadDir) {
+const videoMime = ['video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp'];
+const videoExt = ['.mp4', '.mov', '.webm', '.3gp'];
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
+function isVideoFile(file) {
+  return !!file && videoMime.includes(file.mimetype);
+}
+
+function createUploader(uploadDir, options = {}) {
   ensureDir(uploadDir);
 
   const storage = multer.diskStorage({
@@ -30,15 +39,20 @@ function createUploader(uploadDir) {
     if (allowedMime.includes(file.mimetype) && allowedExt.includes(ext)) {
       return cb(null, true);
     }
-    return cb(new Error('Tipo de arquivo inválido. Envie PDF, JPG ou PNG.'));
+    if (options.allowVideo && videoMime.includes(file.mimetype) && videoExt.includes(ext)) {
+      return cb(null, true);
+    }
+    return cb(new Error(options.allowVideo
+      ? 'Tipo de arquivo inválido. Envie fotos JPG/PNG e vídeo MP4, MOV ou WEBM.'
+      : 'Tipo de arquivo inválido. Envie PDF, JPG ou PNG.'));
   };
 
   return multer({
     storage,
     fileFilter,
     limits: {
-      fileSize: 10 * 1024 * 1024,
-      files: 3
+      fileSize: options.allowVideo ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES,
+      files: options.maxFiles || 3
     }
   });
 }
@@ -46,5 +60,9 @@ function createUploader(uploadDir) {
 module.exports = {
   createUploader,
   allowedMime,
-  allowedExt
+  allowedExt,
+  videoMime,
+  isVideoFile,
+  IMAGE_MAX_BYTES,
+  VIDEO_MAX_BYTES
 };

@@ -8,6 +8,8 @@ const pool = mysql.createPool({
   password: process.env.DB_PASS,
   database: process.env.DB_NAME,
   charset: process.env.DB_CHARSET || 'utf8mb4',
+  serverPublicKey: process.env.DB_SERVER_PUBLIC_KEY_BASE64
+    ? Buffer.from(process.env.DB_SERVER_PUBLIC_KEY_BASE64, 'base64') : undefined,
   connectionLimit: 10,
   waitForConnections: true
 });

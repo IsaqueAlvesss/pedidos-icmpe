@@ -1,0 +1,269 @@
+﻿<%- include('../partials/layout-top') %>
+
+<%
+  const needTypeHints = {
+    Manutencao: 'Algo parou ou está falhando e precisa de conserto.',
+    Aquisicao: 'Falta um equipamento ou o atual não tem conserto.',
+    Instalacao: 'Precisa montar, passar cabos ou instalar algo novo.'
+  };
+  const soundStatusLabels = {
+    Funcionando: 'Funcionando, mas com defeito',
+    Parcial: 'Funciona só em parte',
+    'Sem som': 'Sem som',
+    'Nao informado': 'Não sei dizer'
+  };
+  const issueFrequencyLabels = {
+    Sempre: 'Em todo culto',
+    'Alguns cultos': 'Em alguns cultos',
+    Eventual: 'De vez em quando',
+    'Nao informado': 'Não sei dizer'
+  };
+  const severityLabels = {
+    Baixa: ['Baixa', 'Incomoda, mas o culto segue normal'],
+    Media: ['Média', 'Atrapalha parte do culto'],
+    Alta: ['Alta', 'Atrapalha o culto quase todo'],
+    Critica: ['Crítica', 'Igreja sem som ou culto comprometido']
+  };
+%>
+
+<div class="os-portal pt">
+  <%- include('../partials/portal-hero', {
+    heroActive: 'new',
+    heroKicker: 'Igreja Cristã Maranata · Pernambuco',
+    heroTitle: 'O som da igreja<br>está com problema?',
+    heroLead: 'Conte o que acontece e mande fotos e um vídeo curto. A equipe técnica avalia o material e, se for o caso, abre o pedido no COMBENS. Você acompanha tudo por aqui.'
+  }) %>
+
+  <main class="pt-main">
+    <form action="/os" method="post" enctype="multipart/form-data" class="pt-form" data-channel-form>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <div class="pt-mixer" aria-label="Progresso do pedido">
+        <div class="pt-mixer-ch" data-meter="1"><span class="pt-led"></span><span class="pt-ch-num">1</span><span class="pt-ch-name">Igreja</span></div>
+        <div class="pt-mixer-ch" data-meter="2"><span class="pt-led"></span><span class="pt-ch-num">2</span><span class="pt-ch-name">Problema</span></div>
+        <div class="pt-mixer-ch" data-meter="3"><span class="pt-led"></span><span class="pt-ch-num">3</span><span class="pt-ch-name">Fotos e vídeo</span></div>
+      </div>
+
+      <!-- ETAPA 1 -->
+      <fieldset class="pt-channel" data-channel="1">
+        <legend>
+          <span class="pt-ch-tag">Etapa 1 de 3</span>
+          <span class="pt-legend-title">Igreja e responsável</span>
+          <span class="pt-legend-hint">Para a equipe saber de onde é o pedido e com quem falar.</span>
+        </legend>
+
+        <div class="pt-field pt-field-code">
+          <label for="church_code">Código da igreja</label>
+          <div class="pt-inline">
+            <input type="text" id="church_code" name="church_code" inputmode="numeric" value="<%= form.church_code || '' %>" placeholder="Ex.: 150071" autocomplete="off" required>
+            <button class="pt-btn-ghost" type="button" data-church-lookup>Buscar</button>
+          </div>
+          <small data-church-result>Digite o código e toque em Buscar: o nome da igreja e do pastor aparecem para você confirmar.</small>
+          <div class="pt-church-card" data-church-card hidden aria-live="polite"></div>
+        </div>
+
+        <div class="pt-row">
+          <div class="pt-field">
+            <label for="church_name">Nome da igreja</label>
+            <input type="text" id="church_name" name="church_name" value="<%= form.church_name || '' %>" placeholder="Ex.: ICM Caruaru - Centro" required>
+          </div>
+          <div class="pt-field">
+            <label for="city">Cidade</label>
+            <input type="text" id="city" name="city" value="<%= form.city || '' %>" placeholder="Comece a digitar: Caruaru" list="pe-municipios" autocomplete="off" required>
+            <datalist id="pe-municipios"><% (typeof municipios !== 'undefined' ? municipios : []).forEach(function(m) { %><option value="<%= m %>"><% }) %></datalist>
+          </div>
+        </div>
+
+        <div class="pt-field">
+          <label for="district">Polo</label>
+          <input type="text" id="district" name="district" value="<%= form.district || '' %>" placeholder="Ex.: Polo Recife Sul" required>
+        </div>
+
+        <div class="pt-row">
+          <div class="pt-field">
+            <label for="pastor_name">Pastor responsável</label>
+            <input type="text" id="pastor_name" name="pastor_name" value="<%= form.pastor_name || '' %>" autocomplete="name" required>
+          </div>
+          <div class="pt-field">
+            <label for="contact">WhatsApp</label>
+            <input type="tel" id="contact" name="contact" value="<%= form.contact || '' %>" placeholder="(81) 9 0000-0000" autocomplete="tel" required>
+            <small>A equipe pode chamar neste número se precisar de mais informações.</small>
+          </div>
+        </div>
+
+        <div class="pt-field">
+          <label for="requester_name">Seu nome (quem está preenchendo)</label>
+          <input type="text" id="requester_name" name="requester_name" value="<%= form.requester_name || '' %>" placeholder="Ex.: Irmão Carlos, sonoplasta" autocomplete="name" maxlength="120" required>
+          <small>Pode ser o próprio pastor ou quem cuida do som da igreja.</small>
+        </div>
+      </fieldset>
+
+      <!-- ETAPA 2 -->
+      <fieldset class="pt-channel" data-channel="2">
+        <legend>
+          <span class="pt-ch-tag">Etapa 2 de 3</span>
+          <span class="pt-legend-title">O que está acontecendo</span>
+          <span class="pt-legend-hint">Com suas palavras. Não precisa saber termos técnicos.</span>
+        </legend>
+
+        <div class="pt-field">
+          <span class="pt-label">O que a igreja precisa?</span>
+          <div class="pt-choices pt-choices-3">
+            <% needTypes.forEach(function(opt) { %>
+              <label class="pt-choice">
+                <input type="radio" name="sound_need_type" value="<%= opt %>" <%= form.sound_need_type === opt ? 'checked' : '' %> required>
+                <span><strong><%= needTypeLabels[opt] || opt %></strong><small><%= needTypeHints[opt] %></small></span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="pt-field">
+          <label for="description">Descreva o problema</label>
+          <textarea id="description" name="description" rows="4" placeholder="Ex.: o microfone do púlpito corta durante a pregação e a caixa da esquerda chia quando aumenta o volume." required><%= form.description || '' %></textarea>
+        </div>
+
+        <div class="pt-field">
+          <label for="church_needs">O que a igreja precisa?</label>
+          <textarea id="church_needs" name="church_needs" rows="3" maxlength="2000" placeholder="Ex.: 2 caixas de som ativas, 1 mesa de 12 canais, 4 microfones sem fio e cabos para o púlpito." required><%= form.church_needs || '' %></textarea>
+          <small>Liste os equipamentos ou o serviço que resolveriam o problema, com a quantidade.</small>
+        </div>
+
+        <div class="pt-row">
+          <div class="pt-field">
+            <label for="current_sound_status">Como está o som hoje?</label>
+            <select id="current_sound_status" name="current_sound_status" required>
+              <option value="" <%= form.current_sound_status ? '' : 'selected' %> disabled>Escolha…</option>
+              <% soundStatusOptions.forEach(function(opt) { %>
+                <option value="<%= opt %>" <%= form.current_sound_status === opt ? 'selected' : '' %>><%= soundStatusLabels[opt] || opt %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="pt-field">
+            <label for="issue_frequency">Quando acontece?</label>
+            <select id="issue_frequency" name="issue_frequency" required>
+              <option value="" <%= form.issue_frequency ? '' : 'selected' %> disabled>Escolha…</option>
+              <% issueFrequencyOptions.forEach(function(opt) { %>
+                <option value="<%= opt %>" <%= form.issue_frequency === opt ? 'selected' : '' %>><%= issueFrequencyLabels[opt] || opt %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-field">
+          <span class="pt-label">Quanto atrapalha o culto?</span>
+          <div class="pt-choices pt-choices-4 pt-severity">
+            <% severityOptions.forEach(function(opt) { %>
+              <label class="pt-choice" data-level="<%= opt %>">
+                <input type="radio" name="issue_severity" value="<%= opt %>" <%= form.issue_severity === opt ? 'checked' : '' %> required>
+                <span><strong><%= severityLabels[opt][0] %></strong><small><%= severityLabels[opt][1] %></small></span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <details class="pt-optional" <%= (form.equipment_console || form.equipment_speakers || form.equipment_microphones || form.previous_attempts) ? 'open' : '' %>>
+          <summary>Equipamentos e tentativas de conserto <span>opcional</span></summary>
+          <div class="pt-row pt-row-3">
+            <div class="pt-field">
+              <label for="equipment_console">Mesa de som</label>
+              <input type="text" id="equipment_console" name="equipment_console" value="<%= form.equipment_console || '' %>" placeholder="Modelo, se souber">
+            </div>
+            <div class="pt-field">
+              <label for="equipment_speakers">Caixas de som</label>
+              <input type="text" id="equipment_speakers" name="equipment_speakers" value="<%= form.equipment_speakers || '' %>" placeholder="Quantas / modelo">
+            </div>
+            <div class="pt-field">
+              <label for="equipment_microphones">Microfones</label>
+              <input type="text" id="equipment_microphones" name="equipment_microphones" value="<%= form.equipment_microphones || '' %>" placeholder="Quantos / tipo">
+            </div>
+          </div>
+          <div class="pt-field">
+            <label for="previous_attempts">Já tentaram consertar?</label>
+            <textarea id="previous_attempts" name="previous_attempts" rows="2" placeholder="Ex.: trocamos o cabo do microfone, mas continuou falhando."><%= form.previous_attempts || '' %></textarea>
+          </div>
+        </details>
+      </fieldset>
+
+      <!-- ETAPA 3 -->
+      <fieldset class="pt-channel" data-channel="3">
+        <legend>
+          <span class="pt-ch-tag">Etapa 3 de 3</span>
+          <span class="pt-legend-title">Fotos e vídeo</span>
+          <span class="pt-legend-hint">É com isso que a equipe decide. Fotos claras e de perto ajudam muito.</span>
+        </legend>
+
+        <div class="pt-shots">
+          <label class="pt-shot">
+            <input type="file" name="fotos" class="orcamento-file" required accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+            <span class="pt-shot-frame"><span class="pt-shot-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Adicionar foto</span></span>
+            <strong>A igreja</strong>
+            <small>O salão, mostrando onde fica o som</small>
+          </label>
+          <label class="pt-shot">
+            <input type="file" name="fotos" class="orcamento-file" required accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+            <span class="pt-shot-frame"><span class="pt-shot-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Adicionar foto</span></span>
+            <strong>O equipamento</strong>
+            <small>Mesa, caixa ou microfone com problema</small>
+          </label>
+          <label class="pt-shot">
+            <input type="file" name="fotos" class="orcamento-file" required accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+            <span class="pt-shot-frame"><span class="pt-shot-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Adicionar foto</span></span>
+            <strong>O defeito</strong>
+            <small>De perto: cabo, conector, peça quebrada</small>
+          </label>
+        </div>
+        <details class="pt-photo-tips">
+          <summary>Como tirar uma boa foto</summary>
+          <div class="pt-tips-grid">
+            <div class="pt-tip is-good">
+              <strong>Assim ajuda</strong>
+              <ul>
+                <li>Celular na horizontal, com luz acesa</li>
+                <li>Bem de perto da peça com defeito</li>
+                <li>Mostrando a etiqueta com marca e modelo</li>
+                <li>Uma foto de longe para ver onde fica</li>
+              </ul>
+            </div>
+            <div class="pt-tip is-bad">
+              <strong>Assim atrapalha</strong>
+              <ul>
+                <li>Foto tremida ou escura</li>
+                <li>Tirada de muito longe</li>
+                <li>Com o dedo ou reflexo na frente</li>
+                <li>Print de foto enviada no WhatsApp</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <div id="orcamentos-preview" class="upload-preview pt-hidden-preview" aria-hidden="true"></div>
+
+        <div class="pt-video">
+          <label class="pt-video-drop">
+            <input type="file" name="video" id="video-file" accept=".mp4,.mov,.webm,.3gp,video/mp4,video/quicktime,video/webm,video/3gpp">
+            <span class="pt-video-icon" aria-hidden="true">▶</span>
+            <span>
+              <strong>Vídeo do problema acontecendo</strong>
+              <small>Recomendado · até 1 minuto · MP4, MOV ou WEBM, até 100 MB</small>
+            </span>
+          </label>
+          <div class="pt-video-preview" data-video-preview hidden></div>
+          <div class="pt-field pt-field-link">
+            <label for="video_link">Vídeo maior? Cole o link do YouTube ou Google Drive</label>
+            <input type="url" id="video_link" name="video_link" value="<%= form.video_link || '' %>" placeholder="https://">
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="pt-submit">
+        <p>Depois de enviar, você recebe um código para acompanhar o pedido.</p>
+        <button class="pt-btn" type="submit" data-submit-os>Enviar para triagem</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="pt-footer">Equipe técnica de sonorização · ICM Pernambuco</footer>
+</div>
+
+<%- include('../partials/layout-bottom') %>

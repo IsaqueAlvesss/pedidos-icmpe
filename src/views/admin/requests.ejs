@@ -1,112 +1,130 @@
 ﻿<%- include('../partials/layout-top') %>
 
-<div class="card filter-card">
-  <div class="card-body">
-    <form method="get" action="/admin/requests" class="row g-3 align-items-end">
-      <div class="col-md-3">
-        <label class="form-label">Código igreja</label>
-        <input type="text" name="church_code" value="<%= filters.church_code || '' %>" class="form-control" placeholder="Ex: ICM-001">
-      </div>
-      <div class="col-md-3">
-        <label class="form-label">Pastor</label>
-        <input type="text" name="pastor_name" value="<%= filters.pastor_name || '' %>" class="form-control" placeholder="Nome do pastor">
-      </div>
-      <div class="col-md-2">
-        <label class="form-label">Cidade</label>
-        <input type="text" name="city" value="<%= filters.city || '' %>" class="form-control" placeholder="Cidade">
-      </div>
-      <div class="col-md-2">
-        <label class="form-label">Status</label>
-        <select name="status" class="form-select">
-          <option value="">Todos</option>
-          <option value="PENDENTE" <%= filters.status === 'PENDENTE' ? 'selected' : '' %>>PENDENTE</option>
-          <option value="APROVADO" <%= filters.status === 'APROVADO' ? 'selected' : '' %>>APROVADO</option>
-          <option value="RECUSADO" <%= filters.status === 'RECUSADO' ? 'selected' : '' %>>RECUSADO</option>
-        </select>
-      </div>
-      <div class="col-md-2">
-        <label class="form-label">Início</label>
-        <input type="date" name="start_date" value="<%= filters.start_date || '' %>" class="form-control">
-      </div>
-      <div class="col-md-2">
-        <label class="form-label">Fim</label>
-        <input type="date" name="end_date" value="<%= filters.end_date || '' %>" class="form-control">
-      </div>
-      <div class="col-12 d-flex gap-2 justify-content-end">
-        <button class="btn btn-primary">Filtrar</button>
-        <a href="/admin/requests" class="btn btn-outline-secondary">Limpar</a>
-      </div>
-    </form>
+<%
+  const current = filters.status || 'ABERTOS';
+  const c = navCounts || {};
+  const openTotal = ['ABERTA', 'EM_ANALISE', 'NECESSITA_AJUSTES', 'APROVADA_PARA_COMBENS', 'OS_COMBENS_GERADA'].reduce(function(t, k) { return t + (c[k] || 0); }, 0);
+  const chips = [
+    { value: 'ABERTOS', label: 'Em aberto', n: openTotal },
+    { value: 'URGENTES', label: 'Urgentes', urgent: true },
+    { value: 'ABERTA', label: 'Recebidas', n: c.ABERTA },
+    { value: 'EM_ANALISE', label: 'Em análise', n: c.EM_ANALISE },
+    { value: 'NECESSITA_AJUSTES', label: 'Aguardando pastor', n: c.NECESSITA_AJUSTES },
+    { value: 'APROVADA_PARA_COMBENS', label: 'Abrir no COMBENS', n: c.APROVADA_PARA_COMBENS },
+    { value: 'OS_COMBENS_GERADA', label: 'No COMBENS', n: c.OS_COMBENS_GERADA },
+    { value: 'CONCLUIDA', label: 'Concluídas', n: c.CONCLUIDA },
+    { value: 'RECUSADO', label: 'Indeferidas', n: c.RECUSADO },
+    { value: 'PARADOS', label: 'Parados +7 dias' },
+    { value: 'COMBENS_ATRASADO', label: 'COMBENS +30 dias' },
+    { value: 'TODOS', label: 'Todos' }
+  ];
+  const hasFilters = filters.q || filters.issue_severity || filters.start_date || filters.end_date;
+  const initials = (name) => {
+    const words = String(name || '').replace(/^ICM\s*/i, '').split(/[\s\-–]+/).filter(Boolean);
+    return ((words[0] || '?')[0] + ((words[1] || '')[0] || '')).toUpperCase();
+  };
+  const needLabels = { Manutencao: 'Manutenção', Aquisicao: 'Aquisição', Instalacao: 'Instalação' };
+%>
+
+<header class="rq-head">
+  <div>
+    <h1>Pedidos</h1>
+    <p><%= requests.length %> pedido<%= requests.length === 1 ? '' : 's' %> em “<%= (chips.find(function(x){ return x.value === current; }) || { label: 'Em aberto' }).label %>”<%= filters.q ? ' para “' + filters.q + '”' : '' %></p>
   </div>
+  <div class="rq-head-actions">
+    <form class="bk-search" method="get" action="/admin/requests" role="search">
+      <input type="hidden" name="status" value="<%= current %>">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input type="search" name="q" value="<%= filters.q || '' %>" placeholder="Buscar igreja, cidade, pastor ou OS" aria-label="Buscar">
+    </form>
+    <a class="btn btn-primary" href="/admin/fila">Avaliar a fila</a>
+  </div>
+</header>
+
+<% const mainTabs = ['ABERTOS','URGENTES','NECESSITA_AJUSTES','APROVADA_PARA_COMBENS','OS_COMBENS_GERADA','CONCLUIDA'];
+   const extra = chips.filter(function(x){ return mainTabs.indexOf(x.value) === -1; });
+   const extraActive = extra.find(function(x){ return x.value === current; }); %>
+<div class="rq-bar">
+  <nav class="rq-tabs" aria-label="Etapas">
+    <% chips.filter(function(x){ return mainTabs.indexOf(x.value) !== -1; }).forEach(function(chip) { %>
+      <a class="<%= current === chip.value ? 'is-active' : '' %> <%= chip.urgent ? 'is-urgent' : '' %>" href="/admin/requests?status=<%= chip.value %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %>">
+        <%= chip.label %><% if (chip.n) { %><b><%= chip.n %></b><% } %>
+      </a>
+    <% }) %>
+  </nav>
+  <details class="rq-more <%= extraActive ? 'is-active' : '' %>">
+    <summary><%= extraActive ? extraActive.label : 'Outras' %> ▾</summary>
+    <div>
+      <% extra.forEach(function(chip) { %>
+        <a class="<%= current === chip.value ? 'is-active' : '' %>" href="/admin/requests?status=<%= chip.value %>"><%= chip.label %><% if (chip.n) { %><b><%= chip.n %></b><% } %></a>
+      <% }) %>
+    </div>
+  </details>
+  <details class="rq-more is-filter" <%= (filters.issue_severity || filters.start_date || filters.end_date) ? 'open' : '' %>>
+    <summary>Filtros ▾</summary>
+    <form method="get" action="/admin/requests">
+      <input type="hidden" name="status" value="<%= current %>">
+      <% if (filters.q) { %><input type="hidden" name="q" value="<%= filters.q %>"><% } %>
+      <label>Gravidade
+        <select class="form-select" name="issue_severity">
+          <option value="">Qualquer</option>
+          <% [['Critica','Crítica'],['Alta','Alta'],['Media','Média'],['Baixa','Baixa']].forEach(function(opt) { %>
+            <option value="<%= opt[0] %>" <%= filters.issue_severity === opt[0] ? 'selected' : '' %>><%= opt[1] %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>Recebido de <input class="form-control" type="date" name="start_date" value="<%= filters.start_date || '' %>"></label>
+      <label>até <input class="form-control" type="date" name="end_date" value="<%= filters.end_date || '' %>"></label>
+      <button class="btn btn-primary" type="submit">Aplicar</button>
+      <% if (hasFilters) { %><a class="btn btn-light" href="/admin/requests?status=<%= current %>">Limpar</a><% } %>
+    </form>
+  </details>
 </div>
 
-<div class="table-card mt-4">
-  <div class="table-card-header">
-    <div>
-      <h5 class="mb-1">Solicitações</h5>
-      <p class="text-muted mb-0">Gerencie filas de aprovação e catalogacao</p>
+<section class="rq-card">
+  <% if (!requests.length) { %>
+    <div class="bk-empty">
+      <strong><%= hasFilters ? 'Nada encontrado' : 'Nenhum pedido aqui' %></strong>
+      <span><%= hasFilters ? 'Tente outra busca ou limpe os filtros.' : 'Quando houver pedidos nesta etapa, eles aparecem aqui.' %></span>
     </div>
-    <div class="table-actions">
-      <span class="table-count"><%= requests.length %> registros</span>
-    </div>
-  </div>
-  <div class="table-wrap">
-    <table class="table table-hover table-premium mb-0">
-      <thead>
-        <tr>
-          <th>Protocolo</th>
-          <th>Solicitante</th>
-          <th>Pastor</th>
-          <th>Código</th>
-          <th>Cidade</th>
-          <th>Status</th>
-          <th>Data</th>
-          <th>Catálogo</th>
-          <th class="text-end">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (requests.length === 0) { %>
-          <tr>
-            <td colspan="9" class="text-center py-4 text-muted">Nenhuma solicitação encontrada.</td>
-          </tr>
-        <% } %>
-        <% requests.forEach(function(req) { %>
-          <tr>
-            <td><strong><%= req.protocol %></strong></td>
-            <td><%= req.requester_name %></td>
-            <td><%= req.pastor_name %></td>
-            <td><%= req.church_code %></td>
-            <td><%= req.city %></td>
-            <td><span class="badge status-<%= req.status.toLowerCase() %>"><%= req.status %></span></td>
-            <td><%= formatDateTime(req.created_at) %></td>
-            <td><%= req.catalog_code || '-' %></td>
-            <td class="text-end">
-              <div class="dropdown">
-                <button class="btn btn-sm btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                  Ações
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                  <li><a class="dropdown-item" href="/admin/requests/<%= req.id %>">Validar</a></li>
-                  <li><a class="dropdown-item" href="/admin/requests/<%= req.id %>">Detalhes</a></li>
-                </ul>
-              </div>
-            </td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-  <div class="table-footer">
-    <nav aria-label="Paginacao">
-      <ul class="pagination mb-0">
-        <li class="page-item disabled"><span class="page-link">Anterior</span></li>
-        <li class="page-item active"><span class="page-link">1</span></li>
-        <li class="page-item disabled"><span class="page-link">Proximo</span></li>
-      </ul>
-    </nav>
-  </div>
-</div>
+  <% } else { %>
+    <ul class="rq-list">
+      <% requests.forEach(function(r) {
+           const sev = severityInfo(r.issue_severity);
+           const closed = ['CONCLUIDA', 'RECUSADO'].includes(r.status);
+           const urgent = r.urgent_at && !closed;
+           const late = !closed && r.days_stopped >= 7;
+      %>
+        <li>
+          <a href="/admin/requests/<%= r.id %>" class="rq-row sev-<%= urgent ? 'critical' : sev.tone %> <%= urgent ? 'is-urgent' : '' %>">
+            <span class="rq-main">
+              <span class="rq-title">
+                <% if (urgent) { %><span class="urgent-tag is-sm">URGENTE</span><% } %>
+                <strong><%= r.church_name || 'Igreja ' + (r.church_code || '') %></strong>
+                <% if (['critical','high'].includes(sev.tone)) { %><span class="rq-sev s-<%= sev.tone %>"><%= sev.label %></span><% } %>
+              </span>
+              <span class="rq-meta">
+                <span class="ui-code"><%= r.public_code || r.protocol %></span>
+                <span><%= r.city || '-' %></span>
+                <% if (r.sound_need_type) { %><span><%= needLabels[r.sound_need_type] || r.sound_need_type %></span><% } %>
+                <span><%= Number(r.photo_count) || 0 %> fotos<%= r.has_video ? ' + vídeo' : '' %></span>
+                <% if (r.combens_code) { %><span>COMBENS <%= r.combens_code %></span><% } %>
+              </span>
+              <span class="rq-desc"><%= String(r.description || '').replace(/\s+/g, ' ').trim() || 'Sem descrição.' %></span>
+            </span>
+            <span class="rq-side">
+              <%- statusPill(r.status) %>
+              <% if (r.status === 'OS_COMBENS_GERADA' && r.combens_days !== null && r.combens_days !== undefined) { %>
+                <small class="<%= r.combens_days > 30 ? 'is-late' : '' %>">no COMBENS há <%= r.combens_days %> dia<%= r.combens_days === 1 ? '' : 's' %></small>
+              <% } else { %>
+                <small class="<%= late ? 'is-late' : '' %>"><%= closed ? formatDate(r.updated_at) : daysLabel(r.days_stopped) %></small>
+              <% } %>
+            </span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
 
 <%- include('../partials/layout-bottom') %>
-

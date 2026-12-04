@@ -1,0 +1,3 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+15 6 * * * root /bin/bash /opt/pedidos-icmpe/deploy/backup.sh >> /var/log/pedidos-icmpe-backup.log 2>&1

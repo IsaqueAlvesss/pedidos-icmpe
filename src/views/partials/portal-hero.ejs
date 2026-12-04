@@ -1,0 +1,37 @@
+<%
+  // Onda sonora determinística: barras normais nas pontas e um trecho "falhando" no meio.
+  const bars = [];
+  const total = 64;
+  for (let i = 0; i < total; i += 1) {
+    const inGap = i >= 27 && i <= 36;
+    const base = 0.35 + 0.65 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21));
+    bars.push({ x: i * 10, h: inGap ? (i % 2 ? 3 : 6) : Math.max(8, Math.round(base * 70)), gap: inGap });
+  }
+%>
+<header class="pt-topbar">
+  <a class="pt-brand" href="/os/nova">
+    <span class="pt-brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 20 20"><rect x="2" y="7" width="2.4" height="6" rx="1"/><rect x="6.4" y="4" width="2.4" height="12" rx="1"/><rect x="10.8" y="9" width="2.4" height="2" rx="1"/><rect x="15.2" y="6" width="2.4" height="8" rx="1"/></svg>
+    </span>
+    <span class="pt-brand-text">ICM Pernambuco <em>Sonorização</em></span>
+  </a>
+  <nav class="pt-nav">
+    <% if (heroActive !== 'track') { %><a href="/os/acompanhar">Acompanhar pedido</a><% } %>
+    <% if (heroActive !== 'new') { %><a href="/os/nova">Novo pedido</a><% } %>
+    <% if (heroActive !== 'faq') { %><a href="/os/duvidas">Dúvidas</a><% } %>
+    <a class="pt-nav-staff" href="/login">Equipe</a>
+  </nav>
+</header>
+
+<section class="pt-hero">
+  <div class="pt-hero-inner">
+    <p class="pt-kicker"><%= heroKicker %></p>
+    <h1><%- heroTitle %></h1>
+    <% if (heroLead) { %><p class="pt-lead"><%= heroLead %></p><% } %>
+  </div>
+  <svg class="pt-wave" viewBox="0 0 640 80" preserveAspectRatio="none" aria-hidden="true">
+    <% bars.forEach(function(b, i) { %>
+      <rect class="<%= b.gap ? 'is-gap' : '' %>" style="--i:<%= i %>" x="<%= b.x + 2 %>" y="<%= 40 - b.h / 2 %>" width="5" height="<%= b.h %>" rx="2.5"/>
+    <% }) %>
+  </svg>
+</section>

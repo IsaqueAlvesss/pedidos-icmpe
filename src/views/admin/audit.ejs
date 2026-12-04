@@ -1,0 +1,68 @@
+﻿<%- include('../partials/layout-top') %>
+
+<header class="ui-page-head"><div><h1>Histórico</h1><p>Tudo o que a equipe e o formulário fizeram no sistema.</p></div></header>
+
+<div class="card filter-card mb-4">
+  <div class="card-body">
+    <form class="row g-3 align-items-end" method="get" action="/admin/audit">
+      <div class="col-12 col-md-4">
+        <label class="form-label">Ação</label>
+        <input type="text" name="action" class="form-control" value="<%= filters.action || '' %>" placeholder="Ex.: APPROVE, CREATE, LOGIN">
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label">Busca</label>
+        <input type="text" name="q" class="form-control" value="<%= filters.q || '' %>" placeholder="Usuário, protocolo, igreja">
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button class="btn btn-primary w-100" type="submit">Filtrar</button>
+        <a class="btn btn-light" href="/admin/audit">Limpar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="table-card-header">
+    <div>
+      <h5 class="mb-1">Últimos eventos</h5>
+      <p class="text-muted mb-0">Consulta somente leitura da trilha de auditoria.</p>
+    </div>
+    <span class="table-count"><%= logs.length %> registros</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover table-premium mb-0">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Ação</th>
+          <th>Usuário</th>
+          <th>OS</th>
+          <th>Metadados</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!logs.length) { %>
+          <tr><td colspan="5" class="text-center py-4 text-muted">Nenhum evento encontrado.</td></tr>
+        <% } %>
+        <% logs.forEach(function(log) { %>
+          <tr>
+            <td><%= formatDateTime(log.created_at) %></td>
+            <td><span class="badge bg-primary-subtle text-primary"><%= log.action %></span></td>
+            <td><%= log.user_name || 'Sistema/Público' %></td>
+            <td>
+              <% if (log.request_id) { %>
+                <a href="/admin/requests/<%= log.request_id %>" class="link-dark"><strong><%= log.public_code || log.protocol %></strong></a><br>
+                <small><%= log.church_name || '-' %></small>
+              <% } else { %>
+                -
+              <% } %>
+            </td>
+            <td><code class="audit-json"><%= typeof log.meta_json === 'string' ? log.meta_json : JSON.stringify(log.meta_json || {}) %></code></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/layout-bottom') %>

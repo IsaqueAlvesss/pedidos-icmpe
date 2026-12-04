@@ -1,0 +1,40 @@
+﻿<%- include('../partials/layout-top') %>
+
+<div class="os-portal pt">
+  <%- include('../partials/portal-hero', {
+    heroActive: 'success',
+    heroKicker: 'Pedido recebido',
+    heroTitle: 'Recebemos o pedido<br>da sua igreja.',
+    heroLead: 'A equipe técnica vai assistir ao vídeo, olhar as fotos e decidir se abre o pedido no COMBENS. Se faltar alguma informação, pediremos por aqui.'
+  }) %>
+
+  <main class="pt-main" data-clear-draft>
+    <section class="pt-card">
+      <h2>Guarde este código</h2>
+      <p>Com esse código você acompanha o andamento a qualquer momento.</p>
+
+      <% if (typeof publicCode !== 'undefined' && publicCode) { %>
+        <div class="pt-code">
+          <span>Código de acompanhamento</span>
+          <strong><%= publicCode %></strong>
+          <small>Tire um print desta tela.</small>
+        </div>
+      <% } %>
+
+      <div class="pt-code is-secondary">
+        <span>Protocolo interno</span>
+        <strong><%= protocol %></strong>
+        <small>Informe se a equipe pedir.</small>
+      </div>
+
+      <div class="pt-actions">
+        <a class="pt-btn" href="/os/acompanhar">Acompanhar pedido</a>
+        <a class="pt-btn-ghost" href="/os/nova">Enviar outro pedido</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pt-footer">Equipe técnica de sonorização · ICM Pernambuco</footer>
+</div>
+
+<%- include('../partials/layout-bottom') %>

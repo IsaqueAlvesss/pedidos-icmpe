@@ -1,0 +1,23 @@
+http:
+  routers:
+    pedidos-icmpe-http:
+      rule: Host(`sonorizacaoicmpe.isaquealvess.com`)
+      entryPoints: [web]
+      service: pedidos-icmpe
+      middlewares: [pedidos-icmpe-https]
+    pedidos-icmpe-https:
+      rule: Host(`sonorizacaoicmpe.isaquealvess.com`)
+      entryPoints: [websecure]
+      service: pedidos-icmpe
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    pedidos-icmpe-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  services:
+    pedidos-icmpe:
+      loadBalancer:
+        servers:
+          - url: http://pedidos-icmpe-app:3000

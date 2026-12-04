@@ -3,22 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title><%= title %> | ICMPE</title>
+  <title><%= title %> · Sonorização ICM PE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/styles.css" />
+  <link rel="stylesheet" href="/assets/css/styles.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : Date.now() %>" />
+  <link rel="stylesheet" href="/assets/css/ui.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : Date.now() %>" />
+  <link rel="stylesheet" href="/assets/css/portal.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : Date.now() %>" />
 </head>
-<body class="app-body <%= isAdmin ? 'role-admin' : (isReviewer ? 'role-reviewer' : 'role-member') %>">
-<div class="app-shell">
-  <% if (currentUser) { %>
-    <%- include('sidebar') %>
-    <div class="sidebar-overlay" data-sidebar-overlay></div>
-  <% } %>
-  <div class="app-main">
-    <% if (currentUser) { %>
-      <%- include('header', { title: title }) %>
-    <% } %>
-    <main class="app-content">
+<% if (currentUser) { %>
+<body class="ui">
+<div class="ui-shell" data-shell>
+  <%- include('sidebar') %>
+  <div class="ui-scrim" data-sidebar-overlay></div>
+  <div class="ui-main">
+    <%- include('header', { title: title }) %>
+    <main class="ui-content">
       <%- include('alerts') %>
+<% } else { %>
+<body class="ui ui-public">
+<div>
+  <div>
+    <main>
+      <%- include('alerts') %>
+<% } %>
