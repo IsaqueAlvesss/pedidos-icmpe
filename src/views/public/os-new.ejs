@@ -217,11 +217,16 @@
             <small>De perto: cabo, conector, peça quebrada</small>
           </label>
         </div>
-        <div class="os-field">
-          <label for="extra-photos">Mais fotos (opcional)</label>
-          <input id="extra-photos" type="file" name="fotos" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png">
-          <small class="os-inline-help">Além das 3 fotos acima, você pode enviar até 7 fotos extras. Cada foto pode ter até 10MB.</small>
-          <span id="extra-photos-count" aria-live="polite"></span>
+        <div class="pt-extra-upload">
+          <div class="pt-extra-heading"><strong>Mais fotos</strong><span>Opcional</span></div>
+          <p>Quer mostrar mais detalhes? Adicione até 7 fotos extras.</p>
+          <div class="pt-extra-picker">
+            <input id="extra-photos" type="file" name="fotos" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-label="Adicionar fotos extras" aria-describedby="extra-photos-help extra-photos-count">
+            <span class="pt-extra-button" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></svg>Adicionar mais fotos<span>+</span></span>
+          </div>
+          <small id="extra-photos-help">JPG ou PNG · Até 10MB por foto</small>
+          <span id="extra-photos-count" role="status" aria-live="polite"></span>
+          <div id="extra-photos-preview" class="pt-extra-grid"></div>
         </div>
         <details class="pt-photo-tips">
           <summary>Como tirar uma boa foto</summary>

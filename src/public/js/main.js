@@ -305,13 +305,48 @@
 
   const uploadInput = document.getElementById('orcamentos-input');
   const extraPhotos = document.getElementById('extra-photos');
-  if (extraPhotos) extraPhotos.addEventListener('change', () => {
-    const files = Array.from(extraPhotos.files || []);
-    const invalid = files.length > 7 ? 'Selecione no máximo 7 fotos extras.' : files.some(file => file.size > 10 * 1024 * 1024) ? 'Cada foto pode ter até 10MB.' : '';
-    extraPhotos.setCustomValidity(invalid);
-    document.getElementById('extra-photos-count').textContent = invalid || `${files.length} foto(s) extra(s) selecionada(s).`;
-    if (invalid) extraPhotos.reportValidity();
-  });
+  if (extraPhotos) {
+    let extras = [];
+    let urls = [];
+    const count = document.getElementById('extra-photos-count');
+    const gallery = document.getElementById('extra-photos-preview');
+    const syncExtras = () => {
+      const transfer = new DataTransfer();
+      extras.forEach(file => transfer.items.add(file));
+      extraPhotos.files = transfer.files;
+      urls.forEach(url => URL.revokeObjectURL(url));
+      urls = [];
+      gallery.replaceChildren();
+      count.textContent = extras.length ? `${extras.length} de 7 fotos extras selecionadas` : '';
+      extras.forEach((file, index) => {
+        const card = document.createElement('div');
+        card.className = 'pt-extra-photo';
+        const img = document.createElement('img');
+        const url = URL.createObjectURL(file);
+        urls.push(url);
+        img.src = url;
+        img.alt = file.name;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `Remover ${file.name}`);
+        remove.addEventListener('click', () => { extras.splice(index, 1); syncExtras(); });
+        card.append(img, remove);
+        gallery.append(card);
+      });
+    };
+    extraPhotos.addEventListener('change', () => {
+      const incoming = Array.from(extraPhotos.files || []);
+      const merged = [...extras];
+      incoming.forEach(file => {
+        if (!merged.some(saved => saved.name === file.name && saved.size === file.size && saved.lastModified === file.lastModified)) merged.push(file);
+      });
+      const invalid = merged.length > 7 ? 'Você pode adicionar até 7 fotos extras. Remova uma para trocar.' : incoming.some(file => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) ? 'Escolha fotos JPG ou PNG de até 10MB.' : '';
+      if (!invalid) extras = merged;
+      syncExtras();
+      if (invalid) count.textContent = invalid;
+    });
+  }
   if (uploadInput && preview) {
     let storedFiles = [];
 
