@@ -147,6 +147,9 @@ function renderTrack(res, data = {}) {
   });
 }
 
+// A raiz entrega HTML completo, incluindo a prévia, sem depender de redirect.
+router.get('/', (req, res) => renderNewOs(res));
+
 router.get('/os/nova', (req, res) => {
   return renderNewOs(res);
 });

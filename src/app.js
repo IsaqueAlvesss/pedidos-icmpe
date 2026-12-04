@@ -129,8 +129,8 @@ app.use(async (req, res, next) => {
   return next();
 });
 
-app.get('/', (req, res) => {
-  if (!req.session.user) return res.redirect('/os/nova');
+app.get('/', (req, res, next) => {
+  if (!req.session.user) return next();
   return res.redirect('/admin/dashboard');
 });
 
