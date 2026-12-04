@@ -15,6 +15,9 @@ A OS Sonorização funciona como filtro operacional: o pastor registra a necessi
 - Sessão com express-session + MySQL
 
 ## Estado atual
+- Acompanhamento aceita código numérico, com prefixo, com espaços ou protocolo completo; a resposta pública usa a mesma normalização.
+- Cada acesso protegido revalida a conta no banco: desativação/remoção encerra a sessão e mudanças de perfil valem na próxima requisição. Se o banco não puder validar a conta, o acesso retorna 503.
+- Regressões de autenticação, acompanhamento e planejamento podem ser verificadas com `npm run test:regressions`, sem acessar o banco real.
 - Formulário público de OS Sonorização é a entrada principal do sistema.
 - Formulário público exige exatamente 3 fotos obrigatórias da igreja/material/problema.
 - Tipo de OS no formulário público fica restrito a Manutenção, Aquisição e Instalação.

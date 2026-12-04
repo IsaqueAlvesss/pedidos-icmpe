@@ -20,6 +20,14 @@ function generatePublicCode() {
   return `OS-${rand}`;
 }
 
+// Aceita o código com ou sem prefixo e preserva protocolos completos.
+function normalizeOsIdentifier(value) {
+  const text = String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (/^\d{3,6}$/.test(text)) return `OS-${text}`;
+  if (/^OS\d{3,6}$/.test(text)) return `OS-${text.slice(2)}`;
+  return text;
+}
+
 function generateCatalogCode(year, seq) {
   const padded = String(seq).padStart(6, '0');
   return `ICMPE-${year}-${padded}`;
@@ -29,5 +37,6 @@ module.exports = {
   generateProtocol,
   generateOsProtocol,
   generatePublicCode,
+  normalizeOsIdentifier,
   generateCatalogCode
 };

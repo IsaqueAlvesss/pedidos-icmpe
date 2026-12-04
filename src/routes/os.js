@@ -5,7 +5,7 @@ const rateLimit = require('express-rate-limit');
 const { createUploader, isVideoFile, IMAGE_MAX_BYTES } = require('../middleware/upload');
 const { removeUploadedFiles } = require('../utils/files');
 const { insertRequestFiles } = require('../utils/dbFiles');
-const { generateOsProtocol, generatePublicCode } = require('../utils/ids');
+const { generateOsProtocol, generatePublicCode, normalizeOsIdentifier } = require('../utils/ids');
 const { logNotification } = require('../utils/notifications');
 const { isValidPhone, normalizePhone } = require('../utils/validation');
 const { formatDateTime, formatCategory, formatPriority } = require('../utils/format');
@@ -99,17 +99,9 @@ async function generateUniquePublicCode(connection) {
   throw new Error('Não foi possível gerar um código público único.');
 }
 
-// Aceita "OS-1234", "os 1234" ou só "1234"
-function normalizeIdentifier(value) {
-  const text = String(value || '').trim().toUpperCase().replace(/s+/g, '');
-  if (/^d{3,6}$/.test(text)) return `OS-${text}`;
-  if (/^OSd{3,6}$/.test(text)) return `OS-${text.slice(2)}`;
-  return text;
-}
-
 // contactDigits é opcional: a consulta usa só o código; responder exige o WhatsApp.
 async function loadPublicOs(rawIdentifier, contactDigits) {
-  const identifier = normalizeIdentifier(rawIdentifier);
+  const identifier = normalizeOsIdentifier(rawIdentifier);
   const [rows] = await pool.query(
     `SELECT *
      FROM requests
@@ -462,7 +454,7 @@ router.get('/os/acompanhar', (req, res) => {
 });
 
 router.post('/os/acompanhar', trackLimiter, async (req, res) => {
-  const identifier = req.body.protocol ? req.body.protocol.trim() : '';
+  const identifier = normalizeOsIdentifier(req.body.protocol);
 
   if (!identifier) {
     req.flash('error', 'Informe o código do pedido.');
@@ -503,7 +495,7 @@ router.post('/os/acompanhar/responder', trackLimiter, (req, res) => {
         return res.redirect('/os/acompanhar');
       }
 
-      const identifier = req.body.protocol ? req.body.protocol.trim() : '';
+      const identifier = normalizeOsIdentifier(req.body.protocol);
       const contact = normalizeDigits(req.body.contact);
       const message = req.body.message ? req.body.message.trim() : '';
 

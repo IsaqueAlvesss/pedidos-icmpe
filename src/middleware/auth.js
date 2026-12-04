@@ -1,16 +1,33 @@
 const pool = require('../db');
 
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   if (!req.session.user) {
     return res.redirect('/login');
   }
-  if (req.session.user.is_active === false || req.session.user.is_active === 0) {
-    req.flash('error', 'Sua conta ainda não foi aprovada pela administração.');
+  let user;
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, name, role, is_active FROM users WHERE id = ? LIMIT 1',
+      [req.session.user.id]
+    );
+    user = rows[0];
+  } catch (err) {
+    console.error('Erro ao validar acesso do usuário:', err);
+    return res.status(503).send('Não foi possível validar seu acesso. Tente novamente em instantes.');
+  }
+
+  // A sessão antiga nunca substitui o estado atual da conta no banco.
+  if (!user || Number(user.is_active) !== 1) {
     req.session.destroy(() => {
+      res.clearCookie('icmpe.sid', { path: '/' });
       res.redirect('/login');
     });
     return;
   }
+  req.session.user.name = user.name;
+  req.session.user.role = user.role;
+  req.session.user.is_active = true;
+  setUserLocals(req, res, () => {});
   return next();
 }
 
@@ -27,40 +44,12 @@ function hasRole(roles, role) {
 }
 
 function requireRoles(roles) {
-  return async (req, res, next) => {
-    if (!req.session.user) {
-      return res.redirect('/login');
+  return (req, res, next) => requireAuth(req, res, () => {
+    if (!hasRole(roles, req.session.user.role)) {
+      return res.status(403).send('Acesso negado');
     }
-
-    let role = req.session.user.role;
-    let isActive = req.session.user.is_active;
-    if (!hasRole(roles, role) || isActive === false || isActive === 0 || typeof isActive === 'undefined') {
-      try {
-        const [rows] = await pool.query('SELECT role, is_active FROM users WHERE id = ? LIMIT 1', [req.session.user.id]);
-        if (rows.length) {
-          role = rows[0].role;
-          req.session.user.role = role;
-          req.session.user.is_active = !!rows[0].is_active;
-          isActive = req.session.user.is_active;
-        }
-      } catch (err) {
-        console.error(err);
-      }
-
-      if (!isActive) {
-        req.flash('error', 'Sua conta ainda não foi aprovada pela administração.');
-        req.session.destroy(() => {
-          res.redirect('/login');
-        });
-        return;
-      }
-      if (!hasRole(roles, role)) {
-        return res.status(403).send('Acesso negado');
-      }
-    }
-
     return next();
-  };
+  });
 }
 
 function requireAdmin(req, res, next) {
