@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
@@ -660,7 +660,7 @@ router.get('/admin/requests/:id', requireReviewer, async (req, res) => {
   }
 });
 
-router.get('/admin/reports', requireAdmin, async (req, res) => {
+router.get('/admin/reports', requireReviewer, async (req, res) => {
   const { where, params, filters } = buildReportFilters(req.query);
   const approvalStatuses = "('APROVADO','PRONTA_PARA_COMBENS','APROVADA_PARA_COMBENS','ENVIADA_AO_PRESBITERIO','OS_COMBENS_GERADA','CONCLUIDA')";
   const approvalWhere = where ? `${where} AND status IN ${approvalStatuses}` : `WHERE status IN ${approvalStatuses}`;
@@ -772,7 +772,7 @@ router.get('/admin/reports', requireAdmin, async (req, res) => {
   }
 });
 
-﻿router.get('/admin/reports/pdf', requireAdmin, async (req, res) => {
+﻿router.get('/admin/reports/pdf', requireReviewer, async (req, res) => {
   const { where, params, filters } = buildReportFilters(req.query);
   const approvalStatuses = "('APROVADO','PRONTA_PARA_COMBENS','APROVADA_PARA_COMBENS','ENVIADA_AO_PRESBITERIO','OS_COMBENS_GERADA','CONCLUIDA')";
   const approvalWhere = where ? `${where} AND status IN ${approvalStatuses}` : `WHERE status IN ${approvalStatuses}`;
@@ -893,7 +893,7 @@ router.get('/admin/reports', requireAdmin, async (req, res) => {
   }
 });
 
-router.get('/admin/reports/csv', requireAdmin, async (req, res) => {
+router.get('/admin/reports/csv', requireReviewer, async (req, res) => {
   const { where, params } = buildReportFilters(req.query);
 
   function csvValue(value) {
@@ -976,10 +976,6 @@ router.get('/admin/documents/:id/download', requireReviewer, async (req, res) =>
     }
 
     const document = rows[0];
-    if (document.document_type === 'reports_pdf' && req.session.user.role !== 'admin') {
-      return res.status(403).send('Acesso negado');
-    }
-
     res.setHeader('Content-Type', document.mime_type || 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${document.filename}"`);
     return res.send(document.file_data);
@@ -1114,7 +1110,7 @@ router.post('/admin/maintenance/:id/delete', requireReviewer, async (req, res) =
 });
 
 // ---- Relatório mensal em PDF ----
-router.get('/admin/reports/mensal', requireAdmin, (req, res) => {
+router.get('/admin/reports/mensal', requireReviewer, (req, res) => {
   const m = /^(\d{4})-(\d{2})$/.exec(String(req.query.mes || ''));
   const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, 1) : new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);

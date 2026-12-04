@@ -15,6 +15,7 @@ A OS Sonorização funciona como filtro operacional: o pastor registra a necessi
 - Sessão com express-session + MySQL
 
 ## Estado atual
+- Revisor técnico pode consultar e exportar relatórios (PDF, mensal, CSV e documentos gerados), além de definir ano e prioridade por semestre em cada OS. Gestão da equipe e auditoria permanecem exclusivas do administrador.
 - Relação de igrejas atualizada pelo CSV de 04/12/2026: código, igreja, pastor, polo e área. O formulário público mostra Polo no lugar de Cidade e exige confirmação dos dados; trocar o código limpa o preenchimento automático anterior.
 - Acompanhamento aceita código numérico, com prefixo, com espaços ou protocolo completo; a resposta pública usa a mesma normalização.
 - Cada acesso protegido revalida a conta no banco: desativação/remoção encerra a sessão e mudanças de perfil valem na próxima requisição. Se o banco não puder validar a conta, o acesso retorna 503.

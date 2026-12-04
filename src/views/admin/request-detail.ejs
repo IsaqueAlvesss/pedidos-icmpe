@@ -361,7 +361,7 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <label for="planning-year" class="form-label">Ano de atendimento</label>
             <input id="planning-year" name="planning_year" type="number" min="2020" max="2100" class="form-control" placeholder="2027" value="<%= request.planning_year || '' %>">
-            <label for="planning-semester" class="form-label mt-2">Semestre</label>
+            <label for="planning-semester" class="form-label mt-2">Prioridade por semestre</label>
             <select id="planning-semester" name="planning_semester" class="form-select">
               <option value="">A definir</option>
               <option value="1" <%= Number(request.planning_semester) === 1 ? 'selected' : '' %>>1º semestre</option>
