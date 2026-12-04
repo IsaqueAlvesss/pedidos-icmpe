@@ -32,7 +32,7 @@ O proxy emite o certificado Let's Encrypt. O app usa cookies seguros e precisa d
 
 ```sh
 cd /opt/pedidos-icmpe
-docker compose -p pedidos-icmpe-xmtyni -f /etc/dokploy/compose/pedidos-icmpe-xmtyni/code/docker-compose.yml ps
+docker compose -p pedidos-icmpe-xmtyni -f /etc/dokploy/compose/pedidos-icmpe-xmtyni/code/compose.dokploy.yaml ps
 docker logs --tail 100 sonorizacaoicmpe-app
 bash deploy/backup.sh
 ```
@@ -41,7 +41,8 @@ bash deploy/backup.sh
 
 Repositório: `IsaqueAlvesss/pedidos-icmpe`, branch `main`.
 Compose Path no Dokploy: `./compose.dokploy.yaml`.
-O Compose da raiz constrói a imagem a partir do Dockerfile do commit recebido. O serviço deve usar o provedor GitHub (ou Git com webhook de push) e Auto Deploy ativado.
+O Compose da raiz constrói a imagem a partir do Dockerfile do commit recebido. O serviço usa o provedor GitHub, a integração já existente `Dokploy-2026-08-10-atca56`, gatilho `On Push` e Auto Deploy ativado.
+Integração verificada com um push real: o Dokploy baixou o commit, reconstruiu a aplicação e os testes autenticados de painel, prioridades e relatórios passaram. HTTPS público e backup também foram verificados.
 Ao enviar um commit para `main`, o Dokploy baixa o código e reconstrói a aplicação. Editar um arquivo somente no computador não publica: é necessário fazer commit e push.
 O banco e os uploads permanecem nos volumes externos. Alterações na estrutura do banco exigem migrações específicas; os SQLs antigos não devem ser executados automaticamente a cada publicação.
 O Compose Raw anterior (`deploy/dokploy-compose.yaml`) fica apenas como referência da transição. A produção deve usar `compose.dokploy.yaml` na raiz.
