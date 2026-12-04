@@ -437,6 +437,18 @@
           <% } %>
         </div>
       <% } %>
+      <% if (isAdmin) { const deleteCode = String(request.public_code || request.protocol || request.id); %>
+        <div class="tri-block" id="excluir">
+          <span class="form-label text-danger">Apagar pedido</span>
+          <p class="small">A exclusão é definitiva e remove os anexos, documentos e mensagens desta OS. O cadastro e as manutenções da igreja são preservados.</p>
+          <form method="post" action="/admin/requests/<%= request.id %>/delete" data-confirm="Apagar definitivamente este pedido e seus anexos?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <label class="form-label" for="delete-code">Digite <strong><%= deleteCode %></strong> para confirmar</label>
+            <input id="delete-code" name="confirm_code" class="form-control mb-2" autocomplete="off" required>
+            <button class="btn btn-danger w-100" type="submit">Apagar pedido definitivamente</button>
+          </form>
+        </div>
+      <% } %>
     </div>
   </aside>
 </div>

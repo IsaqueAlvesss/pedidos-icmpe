@@ -48,6 +48,28 @@ const { statusLabel, FILTER_ALIASES } = require('../utils/status');
 const { formatDate, formatDateTime, formatCategory, formatPriority, formatCurrency } = require('../utils/format');
 
 const router = express.Router();
+const { deleteRequest } = require('../utils/deleteRequest');
+router.post('/admin/requests/:id/delete', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Pedido inválido.');
+  try {
+    await deleteRequest(pool, id, req.body.confirm_code, req.session.user.id, path.join(__dirname, '..', '..', 'uploads'));
+    req.flash('success', 'Pedido apagado com seus anexos e documentos.');
+    return res.redirect('/admin/requests');
+  } catch (error) {
+    if (error.message === 'CONFIRMATION_REQUIRED') {
+      req.flash('error', 'Digite exatamente o código do pedido para confirmar a exclusão.');
+      return res.redirect('/admin/requests/' + id + '#excluir');
+    }
+    if (error.message === 'REQUEST_NOT_FOUND') {
+      req.flash('error', 'Pedido não encontrado ou já apagado.');
+    } else {
+      console.error(error);
+      req.flash('error', 'Não foi possível apagar o pedido. Tente novamente.');
+    }
+    return res.redirect('/admin/requests');
+  }
+});
 const OS_KIND = 'OS_SONORIZACAO';
 const LEGACY_OS_KIND = ['PRE', 'OS', 'SONORIZACAO'].join('_');
 const OS_KIND_VALUES = [OS_KIND, LEGACY_OS_KIND];
