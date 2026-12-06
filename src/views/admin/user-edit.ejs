@@ -1,0 +1,34 @@
+<%- include('../partials/layout-top') %>
+<div class="ui-page-head">
+  <div><h1>Editar usuário</h1><p>Atualize os dados de acesso da equipe.</p></div>
+  <a class="btn btn-light" href="/admin/users">Voltar para a equipe</a>
+</div>
+<section class="ui-card" style="max-width:680px">
+  <form method="post" action="/admin/users/<%= account.id %>/edit" class="ui-card-body d-grid gap-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div>
+      <label class="form-label" for="edit-name">Nome</label>
+      <input id="edit-name" name="name" class="form-control" value="<%= account.name %>" maxlength="120" autocomplete="name" required>
+    </div>
+    <div>
+      <label class="form-label" for="edit-username">Login para entrar</label>
+      <input id="edit-username" name="username" class="form-control" value="<%= account.username %>" pattern="[a-z0-9._\-]{3,50}" maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <div class="form-text">De 3 a 50 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado. Avise a pessoa se alterar o login.</div>
+    </div>
+    <div>
+      <label class="form-label" for="edit-phone">Telefone / WhatsApp (opcional)</label>
+      <input id="edit-phone" name="phone" type="tel" class="form-control" value="<%= account.phone || '' %>" maxlength="40">
+    </div>
+    <div>
+      <label class="form-label" for="edit-role">Papel</label>
+      <% const editingSelf = Number(currentUser.id) === Number(account.id); %>
+      <select id="edit-role" name="role" class="form-select" <%= editingSelf ? 'disabled' : '' %>>
+        <option value="revisor" <%= account.role === 'revisor' ? 'selected' : '' %>>Revisor técnico</option>
+        <option value="admin" <%= account.role === 'admin' ? 'selected' : '' %>>Administrador</option>
+      </select>
+      <% if (editingSelf) { %><input type="hidden" name="role" value="admin"><div class="form-text">Seu acesso de administrador será mantido.</div><% } %>
+    </div>
+    <div class="d-flex gap-2"><button class="btn btn-primary" type="submit">Salvar alterações</button><a class="btn btn-light" href="/admin/users">Cancelar</a></div>
+  </form>
+</section>
+<%- include('../partials/layout-bottom') %>

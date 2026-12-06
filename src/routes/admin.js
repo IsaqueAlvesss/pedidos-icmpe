@@ -1423,6 +1423,62 @@ router.get('/admin/users', requireAdmin, async (req, res) => {
   }
 });
 
+router.get('/admin/users/:id/edit', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).send('Usuário inválido.');
+  try {
+    const [rows] = await pool.query("SELECT id, name, username, phone, role FROM users WHERE id = ? AND role IN ('admin','revisor')", [id]);
+    if (!rows.length) return res.status(404).send('Usuário não encontrado.');
+    return res.render('admin/user-edit', { title: 'Editar usuário', account: rows[0] });
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'Não foi possível carregar o usuário.');
+    return res.redirect('/admin/users');
+  }
+});
+
+router.post('/admin/users/:id/edit', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).send('Usuário inválido.');
+  const name = String(req.body.name || '').trim();
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const phone = String(req.body.phone || '').trim();
+  const role = String(req.body.role || '');
+  const back = '/admin/users/' + id + '/edit';
+  if (!name || name.length > 120 || !/^[a-z0-9._-]{3,50}$/.test(username) || phone.length > 40 || !['admin', 'revisor'].includes(role)) {
+    req.flash('error', 'Informe nome de até 120 caracteres, login válido, telefone de até 40 caracteres e um papel válido.');
+    return res.redirect(back);
+  }
+  if (id === Number(req.session.user.id) && role !== 'admin') {
+    req.flash('error', 'Você não pode remover sua própria permissão de administrador.');
+    return res.redirect(back);
+  }
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.query("SELECT id, name, username, phone, role FROM users WHERE id = ? AND role IN ('admin','revisor') FOR UPDATE", [id]);
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).send('Usuário não encontrado.');
+    }
+    await connection.query('UPDATE users SET name = ?, username = ?, phone = ?, role = ? WHERE id = ?', [name, username, phone || null, role, id]);
+    await connection.query('INSERT INTO audit_logs (user_id, action, meta_json) VALUES (?, ?, ?)',
+      [req.session.user.id, 'EDIT_USER', JSON.stringify({ user_id: id, before: rows[0], after: { name, username, phone: phone || null, role } })]);
+    await connection.commit();
+    if (id === Number(req.session.user.id)) Object.assign(req.session.user, { name, username, role });
+    req.flash('success', 'Usuário atualizado. O próximo login deve usar "' + username + '".');
+    return res.redirect('/admin/users');
+  } catch (error) {
+    if (connection) await connection.rollback();
+    if (error.code !== 'ER_DUP_ENTRY') console.error(error);
+    req.flash('error', error.code === 'ER_DUP_ENTRY' ? 'Este login já está sendo usado por outra pessoa.' : 'Não foi possível atualizar o usuário.');
+    return res.redirect(back);
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
 router.post('/admin/users', requireAdmin, async (req, res) => {
   const name = String(req.body.name || '').trim();
   const username = String(req.body.username || '').trim().toLowerCase();

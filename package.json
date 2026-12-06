@@ -9,7 +9,7 @@
         "seed:admin": "node scripts/seed-admin.js",
         "create:user": "node scripts/create-user.js",
         "backfill:files": "node scripts/backfill-file-data.js",
-        "test:regressions": "node scripts/check-auth-and-tracking.js && node scripts/check-planning.js && node scripts/check-church-directory.js && node scripts/check-reviewer-access.js && node scripts/check-request-deletion.js && node scripts/check-upload-security.js && node scripts/check-login-security.js",
+        "test:regressions": "node scripts/check-auth-and-tracking.js && node scripts/check-planning.js && node scripts/check-church-directory.js && node scripts/check-reviewer-access.js && node scripts/check-request-deletion.js && node scripts/check-upload-security.js && node scripts/check-login-security.js && node scripts/check-user-edit.js",
         "sync:churches": "node scripts/sync-churches.js"
     },
     "dependencies": {
