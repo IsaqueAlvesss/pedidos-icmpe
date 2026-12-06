@@ -25,7 +25,7 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="os-field">
           <label for="track-code">Código do pedido</label>
-          <input id="track-code" type="text" name="protocol" class="form-control" placeholder="OS-1234" autocomplete="off" autocapitalize="characters" value="<%= request ? (request.public_code || request.protocol) : '' %>" required>
+          <input id="track-code" type="text" name="protocol" class="form-control" placeholder="Código recebido ao enviar" autocomplete="off" autocapitalize="characters" value="<%= request ? (request.public_code || request.protocol) : (typeof trackingCode === 'string' ? trackingCode : '') %>" required>
         </div>
         <button class="btn btn-primary" type="submit">Consultar</button>
       </form>

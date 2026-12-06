@@ -1,0 +1,16 @@
+<%- include('../partials/layout-top') %>
+<header class="ui-page-head"><div><h1>Avisos da equipe</h1><p>Pedidos novos, respostas para conferir e atendimentos sem atualização.</p></div><a class="btn btn-light" href="/admin/alerts">Atualizar avisos</a></header>
+<% const sections = [{key:'new', title:'Pedidos novos', detail:'Aguardando início da avaliação.'}, {key:'replies', title:'Respostas dos pastores', detail:'Resposta recebida após a última atualização da equipe.'}, {key:'stalled', title:'Pedidos parados', detail:'Sem atualização há pelo menos 30 dias.'}]; %>
+<% sections.forEach(function(section) { const group = alerts[section.key]; %>
+<section class="ui-card mb-4" id="<%= section.key %>">
+  <header class="ui-card-head"><div><h2><%= section.title %> <span class="badge text-bg-light"><%= group.total %></span></h2><p><%= section.detail %></p></div></header>
+  <div class="ui-card-body">
+    <% if (!group.rows.length) { %><p class="text-muted mb-0">Nenhum aviso nesta categoria.</p><% } %>
+    <div class="ops-list"><% group.rows.forEach(function(r) { %>
+      <a href="/admin/requests/<%= r.id %>" class="ops-item"><span><strong><%= r.church_name %></strong><small><%= r.public_code || r.protocol %> · <%= statusLabel(r.status) %></small></span><span><%= section.key === 'stalled' ? r.days_waiting + ' dias' : 'Conferir →' %></span></a>
+    <% }) %></div>
+    <% if (group.total > 50) { %><p class="form-text">Exibindo os 50 mais antigos de <%= group.total %> avisos.</p><% } %>
+  </div>
+</section>
+<% }) %>
+<%- include('../partials/layout-bottom') %>

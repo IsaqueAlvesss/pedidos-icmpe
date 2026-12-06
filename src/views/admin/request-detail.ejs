@@ -208,6 +208,13 @@
 
     <section class="tri-section" style="border-bottom:0">
       <h2>Histórico</h2>
+      <% const pastorResponse = [...updates].reverse().find(u => u.author_type === 'pastor'); if (pastorResponse && pastorResponse.id) { %>
+        <form method="post" action="/admin/requests/<%= request.id %>/ack-response" class="mb-3">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="response_id" value="<%= pastorResponse.id %>">
+          <button class="btn btn-sm btn-light" type="submit">Marcar última resposta do pastor como conferida</button>
+        </form>
+      <% } %>
       <% if (!updates.length) { %>
         <p class="text-muted m-0">Nenhum registro.</p>
       <% } else { %>

@@ -39,6 +39,11 @@
   </a>
 <% } %>
 
+<nav class="ops-alerts" aria-label="Avisos da equipe">
+  <a href="/admin/alerts#new"><strong><%= alerts.new.total %></strong><span>Pedidos novos<small>Aguardando avaliação</small></span></a>
+  <a href="/admin/alerts#replies"><strong><%= alerts.replies.total %></strong><span>Respostas dos pastores<small>Para conferir</small></span></a>
+  <a href="/admin/alerts#stalled"><strong><%= alerts.stalled.total %></strong><span>Pedidos parados<small>30 dias sem atualização</small></span></a>
+</nav>
 <section class="hd-kpis" aria-label="Indicadores">
   <% kpis.forEach(function(kp) { %>
     <div class="hd-kpi is-<%= kp.tone %>">

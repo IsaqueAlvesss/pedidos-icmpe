@@ -689,10 +689,15 @@ document.addEventListener('click', async (event) => {
     await navigator.clipboard.writeText(text);
     ok = true;
   } catch (err) {
-    source.classList.remove('visually-hidden');
-    source.select();
-    ok = document.execCommand && document.execCommand('copy');
-    source.classList.add('visually-hidden');
+    const fallback = document.createElement('textarea');
+    fallback.value = text;
+    fallback.style.position = 'fixed';
+    fallback.style.opacity = '0';
+    document.body.appendChild(fallback);
+    fallback.select();
+    try { ok = !!(document.execCommand && document.execCommand('copy')); } catch (copyError) { ok = false; }
+    fallback.remove();
+    button.focus();
   }
   const original = button.dataset.copyLabel || button.textContent;
   button.dataset.copyLabel = original;

@@ -344,6 +344,16 @@ body.ui-public > div > div > main > .alert {
 .pt-draft-bar button { border: 0; background: #fff; color: var(--brand); font: inherit; font-weight: 800; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
 
 /* Dicas de foto */
+@media (max-width: 560px) {
+  .pt-actions { flex-direction: column; }
+  .pt-actions > * { width: 100%; text-align: center; min-height: 46px; }
+  .pt input, .pt select, .pt textarea { font-size: 16px; min-width: 0; max-width: 100%; }
+  .pt-extra-picker { display: block; width: 100%; }
+  .pt-extra-upload { padding: 16px; }
+  .pt-extra-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .pt-result-code { max-width: 100%; overflow-wrap: anywhere; }
+  .pt-track-form { flex-wrap: wrap; }
+}
 .pt-extra-upload { margin: 20px 0 16px; padding: 20px; border: 1px dashed #C8D3E6; border-radius: 16px; background: #F7F9FD; }
 .pt-extra-heading { display: flex; align-items: center; gap: 9px; color: var(--ink); }
 .pt-extra-heading > span { font-size: .7rem; font-weight: 700; padding: 3px 8px; background: #E8EDF7; color: #596986; border-radius: 20px; }

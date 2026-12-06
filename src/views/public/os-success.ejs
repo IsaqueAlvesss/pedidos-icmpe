@@ -16,7 +16,7 @@
       <% if (typeof publicCode !== 'undefined' && publicCode) { %>
         <div class="pt-code">
           <span>Código de acompanhamento</span>
-          <strong><%= publicCode %></strong>
+          <strong id="receipt-code"><%= publicCode %></strong>
           <small>Tire um print desta tela.</small>
         </div>
       <% } %>
@@ -28,7 +28,9 @@
       </div>
 
       <div class="pt-actions">
-        <a class="pt-btn" href="/os/acompanhar">Acompanhar pedido</a>
+        <button class="pt-btn" type="button" data-copy-target="#receipt-code" data-copy-done="Código copiado!">Copiar código</button>
+        <a class="pt-btn" href="/os/comprovante/<%= encodeURIComponent(protocol) %>">Baixar comprovante PDF</a>
+        <a class="pt-btn" href="/os/acompanhar?codigo=<%= encodeURIComponent(publicCode || protocol) %>">Acompanhar pedido</a>
         <a class="pt-btn-ghost" href="/os/nova">Enviar outro pedido</a>
       </div>
     </section>

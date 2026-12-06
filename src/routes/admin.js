@@ -48,6 +48,42 @@ const { statusLabel, FILTER_ALIASES } = require('../utils/status');
 const { formatDate, formatDateTime, formatCategory, formatPriority, formatCurrency } = require('../utils/format');
 
 const router = express.Router();
+const { operationalAlerts } = require('../utils/operationalAlerts');
+router.get('/admin/alerts', requireReviewer, async (req, res) => {
+  try {
+    return res.render('admin/alerts', { title: 'Avisos da equipe', alerts: await operationalAlerts(pool) });
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'Não foi possível carregar os avisos.');
+    return res.redirect('/admin/dashboard');
+  }
+});
+router.post('/admin/requests/:id/ack-response', requireReviewer, async (req, res) => {
+  const id = Number(req.params.id);
+  const responseId = Number(req.body.response_id);
+  if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(responseId) || responseId < 1) return res.status(400).send('Resposta inválida.');
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.query("SELECT id FROM requests WHERE id = ? AND os_kind IN ('OS_SONORIZACAO','PRE_OS_SONORIZACAO') FOR UPDATE", [id]);
+    if (!rows.length) { await connection.rollback(); return res.status(404).send('Pedido não encontrado.'); }
+    const [responses] = await connection.query("SELECT MAX(id) AS id FROM request_updates WHERE request_id = ? AND author_type = 'pastor'", [id]);
+    if (Number(responses[0]?.id) !== responseId) {
+      await connection.rollback();
+      req.flash('error', 'Chegou uma resposta mais recente. Confira o histórico antes de marcar.');
+    } else {
+      await connection.query('INSERT INTO audit_logs (user_id, request_id, action, meta_json) VALUES (?, ?, ?, ?)', [req.session.user.id, id, 'ACK_PASTOR_RESPONSE', JSON.stringify({ response_id: responseId })]);
+      await connection.commit();
+      req.flash('success', 'Resposta marcada como conferida.');
+    }
+  } catch (error) {
+    if (connection) await connection.rollback();
+    console.error(error);
+    req.flash('error', 'Não foi possível marcar a resposta.');
+  } finally { if (connection) connection.release(); }
+  return res.redirect('/admin/requests/' + id);
+});
 const { deleteRequest } = require('../utils/deleteRequest');
 router.post('/admin/requests/:id/delete', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
@@ -475,7 +511,9 @@ router.get('/admin/dashboard', requireReviewer, async (req, res) => {
          ORDER BY u.created_at DESC LIMIT 7`, OS_KIND_VALUES);
     } catch (err) { console.error(err); }
 
+    const alerts = await operationalAlerts(pool);
     return res.render('admin/dashboard', {
+      alerts,
       title: 'Início',
       stages,
       todo,
@@ -630,7 +668,7 @@ router.get('/admin/requests/:id', requireReviewer, async (req, res) => {
       [requestId]
     );
     const [updates] = await pool.query(
-      'SELECT author_type, author_name, message, created_at FROM request_updates WHERE request_id = ? ORDER BY created_at ASC',
+      'SELECT id, author_type, author_name, message, created_at FROM request_updates WHERE request_id = ? ORDER BY created_at ASC, id ASC',
       [requestId]
     );
     const [notifications] = await pool.query(
@@ -1016,6 +1054,7 @@ router.get('/admin/churches/:code/history', requireReviewer, async (req, res) =>
     const official = findIgreja(code);
     const [requests] = await pool.query(
       `SELECT r.id, r.protocol, r.public_code, r.status, r.issue_severity, r.sound_need_type, r.description,
+              r.equipment_console, r.equipment_speakers, r.equipment_microphones,
               r.combens_code, r.created_at, r.updated_at, r.approved_at, r.requester_name,
               ${EVIDENCE_COLUMNS}
        FROM requests r
@@ -1034,7 +1073,7 @@ router.get('/admin/churches/:code/history', requireReviewer, async (req, res) =>
       church_name: saved.church_name || (official && official.church_name) || (requests[0] && requests[0].church_name) || 'Igreja ' + code,
       pastor_name: saved.pastor_name || (official && official.pastor_name) || '',
       city: saved.city || (official && official.city) || '',
-      district: saved.district || '',
+      district: saved.district || (official && official.district) || '',
       contact: saved.contact || ''
     };
     const count = (list) => requests.filter((r) => list.includes(r.status)).length;

@@ -25,6 +25,17 @@
   <div><strong><%= stats.rejected %></strong><span>indeferidos</span></div>
 </div>
 
+<section class="bk-card mt-mb" id="equipamentos">
+  <header class="bk-card-head"><h2>Equipamentos informados nas OS</h2></header>
+  <div class="ui-card-body">
+    <p class="form-text">Última informação registrada em cada categoria. Consulte a OS de origem para conferir os detalhes.</p>
+    <div class="ops-equipment">
+    <% [['equipment_console','Mesa de som'],['equipment_speakers','Caixas de som'],['equipment_microphones','Microfones']].forEach(function([field,label]) { const source = requests.find(r => String(r[field] || '').trim()); %>
+      <article><h3><%= label %></h3><p><%= source ? source[field] : 'Ainda não informado.' %></p><% if (source) { %><a href="/admin/requests/<%= source.id %>"><%= source.public_code || source.protocol %> · <%= formatDate(source.created_at) %></a><% } %></article>
+    <% }) %>
+    </div>
+  </div>
+</section>
 <section class="bk-card mt-mb" id="manutencao">
   <header class="bk-card-head mt-head">
     <h2>Histórico de manutenção</h2>

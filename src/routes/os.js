@@ -4,7 +4,8 @@ const pool = require('../db');
 const rateLimit = require('express-rate-limit');
 const { createUploader, isVideoFile, IMAGE_MAX_BYTES } = require('../middleware/upload');
 const { removeUploadedFiles } = require('../utils/files');
-const { insertRequestFiles } = require('../utils/dbFiles');
+const { insertRequestFiles, createPdfBuffer } = require('../utils/dbFiles');
+const { drawReceiptPdf } = require('../utils/receiptPdf');
 const { generateOsProtocol, generatePublicCode, normalizeOsIdentifier } = require('../utils/ids');
 const { logNotification } = require('../utils/notifications');
 const { isValidPhone, normalizePhone } = require('../utils/validation');
@@ -141,6 +142,7 @@ function renderTrack(res, data = {}) {
     files: data.files || [],
     updates: data.updates || [],
     notifications: data.notifications || [],
+    trackingCode: data.trackingCode || '',
     formatDateTime,
     formatCategory,
     formatPriority
@@ -420,6 +422,7 @@ O que a igreja precisa: ${churchNeeds}`,
         );
 
         await connection.commit();
+        req.session.receipt = { id: requestId, protocol };
         notifyTeamNewRequest({
           id: requestId,
           publicCode,
@@ -449,8 +452,24 @@ O que a igreja precisa: ${churchNeeds}`,
 
 router.get('/os/duvidas', (req, res) => res.render('public/os-faq', { title: 'Dúvidas frequentes' }));
 
+router.get('/os/comprovante/:protocol', async (req, res) => {
+  const receipt = req.session.receipt;
+  res.setHeader('Cache-Control', 'no-store');
+  if (!receipt || receipt.protocol !== req.params.protocol) return res.status(403).send('O comprovante está disponível na sessão que enviou o pedido.');
+  try {
+    const [rows] = await pool.query('SELECT id, church_name, church_code, public_code, protocol, created_at FROM requests WHERE id = ? AND protocol = ?', [receipt.id, receipt.protocol]);
+    if (!rows.length) return res.status(404).send('Pedido não encontrado.');
+    const buffer = await createPdfBuffer(doc => drawReceiptPdf(doc, rows[0]), { size: 'A4', margin: 42 });
+    res.attachment('comprovante-' + rows[0].protocol + '.pdf');
+    return res.send(buffer);
+  } catch (error) {
+    console.error(error);
+    return res.status(503).send('Não foi possível gerar o comprovante. Tente novamente.');
+  }
+});
+
 router.get('/os/acompanhar', (req, res) => {
-  return renderTrack(res);
+  return renderTrack(res, { trackingCode: normalizeOsIdentifier(req.query.codigo || '') });
 });
 
 router.post('/os/acompanhar', trackLimiter, async (req, res) => {

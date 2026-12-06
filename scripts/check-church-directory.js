@@ -10,7 +10,7 @@ require.cache[require.resolve('../src/middleware/upload')] = { exports: {
   isVideoFile: () => false, IMAGE_MAX_BYTES: 10 * 1024 * 1024
 } };
 require.cache[require.resolve('../src/utils/files')] = { exports: { removeUploadedFiles: () => {} } };
-require.cache[require.resolve('../src/utils/dbFiles')] = { exports: { insertRequestFiles: async () => {} } };
+require.cache[require.resolve('../src/utils/dbFiles')] = { exports: { insertRequestFiles: async () => {}, createPdfBuffer: async () => Buffer.from('%PDF-test') } };
 require.cache[require.resolve('../src/utils/mailer')] = { exports: { notifyTeamNewRequest: async () => {} } };
 require.cache[require.resolve('../src/utils/schemaFeatures')] = { exports: { hasColumn: async () => true } };
 const queries = [];
@@ -98,7 +98,7 @@ async function main() {
   };
   const req = {
     body, files: { fotos: [1, 2, 3].map(i => ({ originalname: `${i}.jpg`, filename: `${i}.jpg`, mimetype: 'image/jpeg', size: 100 })) },
-    flash: () => {}, csrfToken: () => 'test', app: { locals: { csrfProtection: (q, s, callback) => callback(null) } }
+    session: {}, flash: () => {}, csrfToken: () => 'test', app: { locals: { csrfProtection: (q, s, callback) => callback(null) } }
   };
   create(req, res); await uploadPending;
   assert.equal(response.view, 'public/os-new');
