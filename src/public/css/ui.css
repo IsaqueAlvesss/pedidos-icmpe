@@ -982,3 +982,42 @@ body.tv { margin: 0; min-height: 100vh; background: var(--ink); color: #fff; fon
 .eq-reported .btn { border-radius: 10px; font-weight: 700; white-space: nowrap; }
 .eq-reported-ok { font-size: .74rem; font-weight: 800; color: var(--green); background: #E6F6EF; padding: 3px 9px; border-radius: 999px; }
 @media (max-width: 640px) { .eq-reported li { grid-template-columns: 1fr; } .eq-reported .btn { justify-self: start; } }
+
+/* Relatórios · pedidos por polo/área */
+.pg-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #F1F3F8; align-self: flex-start; }
+.pg-switch a { padding: 6px 14px; border-radius: 8px; font-size: .82rem; font-weight: 600; color: #5B6480; text-decoration: none; }
+.pg-switch a.is-active { background: #fff; color: #2147C6; box-shadow: 0 1px 2px rgba(14,22,48,.08); }
+.pg-table { display: grid; margin-top: 8px; }
+.pg-row { display: grid; grid-template-columns: minmax(140px, 1.6fr) minmax(140px, 1.6fr) repeat(5, minmax(70px, .8fr)); align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #EEF0F5; font-size: .88rem; color: #2A3350; }
+.pg-row > span:not(.pg-name):not(.pg-vol) { text-align: right; font-variant-numeric: tabular-nums; }
+.pg-th { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8A93AB; padding-top: 4px; }
+.pg-th > span:nth-child(2) { text-align: left !important; }
+.pg-name { font-weight: 600; color: #0E1630; }
+.pg-vol { display: flex; align-items: center; gap: 10px; }
+.pg-vol b { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.pg-bar { flex: 1; height: 8px; border-radius: 4px; background: #EEF2FE; overflow: hidden; }
+.pg-bar i { display: block; height: 100%; border-radius: 4px; background: #2147C6; }
+.pg-wait { color: #B26B00; font-weight: 700; }
+.pg-foot { margin: 12px 0 0; font-size: .78rem; color: #8A93AB; }
+@media (max-width: 760px) {
+  .pg-th { display: none; }
+  .pg-row { grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 12px 2px; }
+  .pg-name, .pg-vol { grid-column: 1 / -1; }
+  .pg-row > span[data-label]:not(.pg-vol) { display: flex; justify-content: space-between; text-align: left; }
+  .pg-row > span[data-label]:not(.pg-vol)::before { content: attr(data-label); color: #8A93AB; font-size: .78rem; }
+}
+
+.pg-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; align-self: flex-start; }
+/* Relatórios · pedidos por mês */
+.mo-legend { display: flex; gap: 16px; font-size: .82rem; color: #5B6480; align-self: flex-start; flex-wrap: wrap; }
+.mo-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.mo-legend b { color: #0E1630; margin-left: 4px; }
+.mo-in { background: #2147C6; }
+.mo-dec { background: #B9C1D6; }
+.mo-chart { display: flex; align-items: stretch; gap: 6px; height: 220px; padding: 22px 0 0; margin-top: 6px; overflow-x: auto; }
+.mo-col { flex: 1 0 34px; display: flex; flex-direction: column; min-width: 34px; }
+.mo-bars { flex: 1; border-bottom: 1px solid #D5DBE8; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.mo-bars span { position: relative; width: 40%; max-width: 18px; border-radius: 4px 4px 0 0; }
+.mo-bars em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-style: normal; font-size: .68rem; font-weight: 700; color: #2A3350; }
+.mo-col small { display: block; text-align: center; font-size: .72rem; color: #8A93AB; padding: 6px 0 0; line-height: 1.2; }
+@media (max-width: 760px) { .mo-chart { height: 180px; } .mo-bars em { font-size: .6rem; } }

@@ -1,5 +1,6 @@
 // PDF de relatórios com a identidade do painel (azul #2147C6 + âmbar).
 const { statusLabel, FILTER_ALIASES, severityInfo } = require('./status');
+const { groupName, NEED_LABELS } = require('./reportStats');
 
 const C = {
   brand: '#2147C6', brand50: '#EEF2FE', amber: '#E09A12', ink: '#0E1630', text: '#2A3350',
@@ -21,7 +22,7 @@ function stageCounts(statusCounts) {
 }
 
 function drawReportsPdf(doc, data) {
-  const { statusCounts, bySeverity, byCity, byChurch, slaRows, recent, approvalRows, filters, formatDateTime, monthTitle, maintenance } = data;
+  const { statusCounts, bySeverity, byCity, byChurch, slaRows, recent, approvalRows, filters, formatDateTime, monthTitle, maintenance, byDistrict = [], byArea = [], monthly = null } = data;
   const M = 42;
   const W = doc.page.width - M * 2;
   const bottom = () => doc.page.height - M - 20;
@@ -45,7 +46,10 @@ function drawReportsPdf(doc, data) {
   const extra = [
     filters.status ? `Etapa: ${statusLabel(filters.status)}` : '',
     filters.city ? `Cidade: ${filters.city}` : '',
-    filters.issue_severity ? `Gravidade: ${severityInfo(filters.issue_severity).label}` : ''
+    filters.issue_severity ? `Gravidade: ${severityInfo(filters.issue_severity).label}` : '',
+    filters.district ? `Polo: ${groupName(filters.district)}` : '',
+    filters.area ? `Área: ${groupName(filters.area)}` : '',
+    filters.sound_need_type ? `Tipo: ${NEED_LABELS[filters.sound_need_type] || filters.sound_need_type}` : ''
   ].filter(Boolean).join('  ·  ');
   doc.font('Helvetica').fontSize(10).fillColor('#DCE4FD').text(`Período: ${period}${extra ? '  ·  ' + extra : ''}`, M, 96, { width: W });
   doc.y = 146;
@@ -130,12 +134,51 @@ function drawReportsPdf(doc, data) {
   section('Pedidos por etapa', 'Onde cada pedido do período está agora.');
   bars(stages.map((s) => ({ label: s.label, n: s.n, color: s.color })));
 
+  // colunas por mês: chegaram (azul) x decididos (cinza)
+  if (monthly && monthly.months.length && (monthly.totalIn || monthly.totalDecided)) {
+    section('Pedidos por mês', `Chegaram ${monthly.totalIn} · decididos pela equipe ${monthly.totalDecided}`);
+    const chartH = 120;
+    ensure(chartH + 50);
+    const top = doc.y + 12;
+    const base = top + chartH;
+    const colW = W / monthly.months.length;
+    const barW = Math.min(12, colW * 0.3);
+    doc.moveTo(M, base).lineTo(M + W, base).lineWidth(0.8).strokeColor(C.line).stroke();
+    monthly.months.forEach((m, i) => {
+      const cx = M + colW * i + colW / 2;
+      [[m.received, C.brand, -barW - 1], [m.decided, '#B9C1D6', 1]].forEach(([v, color, dx]) => {
+        if (!v) return;
+        const h = Math.max(3, (v / monthly.max) * (chartH - 14));
+        doc.rect(cx + dx, base - h, barW, h).fill(color);
+        doc.font('Helvetica-Bold').fontSize(6.5).fillColor(C.text).text(String(v), cx + dx - 6, base - h - 9, { width: barW + 12, align: 'center', lineBreak: false });
+      });
+      doc.font('Helvetica').fontSize(7).fillColor(C.muted)
+        .text(m.label + (m.showYear ? '/' + String(m.year).slice(2) : ''), cx - colW / 2, base + 5, { width: colW, align: 'center', lineBreak: false });
+    });
+    const ly = base + 22;
+    doc.rect(M, ly, 8, 8).fill(C.brand);
+    doc.font('Helvetica').fontSize(8).fillColor(C.text).text('Chegaram', M + 12, ly, { lineBreak: false });
+    doc.rect(M + 70, ly, 8, 8).fill('#B9C1D6');
+    doc.fillColor(C.text).text('Decididos (1ª resposta da equipe)', M + 82, ly, { lineBreak: false });
+    doc.y = ly + 26;
+  }
+
   section('Gravidade informada pelo pastor');
   const sevColor = { critical: C.red, high: C.amber, medium: C.brand, low: C.muted };
   bars(bySeverity.map((r) => { const s = severityInfo(r.issue_severity); return { label: s.label || 'Não informada', n: Number(r.total) || 0, color: sevColor[s.tone] || C.muted }; }));
 
   section('Cidades com mais pedidos');
   bars(byCity.map((r) => ({ label: val(r.city), n: Number(r.total) || 0, color: C.brand })));
+
+  const groupTable = (title, label, rows) => {
+    if (!rows.length) return;
+    section(title, 'Aprovação considera só os pedidos já decididos. 1ª resposta: tempo médio até a primeira decisão da equipe.');
+    table([label, 'Pedidos', 'Aprovados', 'Indeferidos', 'Aguardando', 'Aprovação', '1ª resposta'],
+      rows.map((g) => [g.name, g.total, g.approved, g.rejected, g.pending, g.rate === null ? '—' : g.rate + '%', g.avgLabel]),
+      [160, 52, 62, 64, 70, 60, 70]);
+  };
+  groupTable('Pedidos por polo', 'Polo', byDistrict);
+  groupTable('Pedidos por área', 'Área', byArea);
 
   section('Igrejas com mais pedidos');
   table(['Igreja', 'Código', 'Cidade', 'Pedidos'], byChurch.map((r) => [r.church_name, r.church_code, r.city, r.total]), [230, 70, 130, 60]);

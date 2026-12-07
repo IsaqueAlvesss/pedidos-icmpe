@@ -4,6 +4,7 @@ const path = require('path');
 const PDFDocument = require('pdfkit');
 const { drawOsPdf } = require('../utils/osPdf');
 const { drawReportsPdf } = require('../utils/reportsPdf');
+const { loadGroupStats, loadMonthly, loadFilterOptions } = require('../utils/reportStats');
 const { findIgreja } = require('../data/igrejasPE');
 const { syncChurchDirectory } = require('../utils/churchDirectory');
 
@@ -210,7 +211,7 @@ function normalizeWorkflowCounts(rows) {
 function buildReportFilters(query) {
   const filters = [osKindWhere()];
   const params = [...OS_KIND_VALUES];
-  const { start_date, end_date, status, city, category, issue_severity } = query;
+  const { start_date, end_date, status, city, issue_severity, district, area, sound_need_type } = query;
 
   if (start_date) {
     filters.push('created_at >= ?');
@@ -228,9 +229,17 @@ function buildReportFilters(query) {
     filters.push('city LIKE ?');
     params.push(`%${city}%`);
   }
-  if (category) {
-    filters.push('category = ?');
-    params.push(category);
+  if (district) {
+    filters.push('district = ?');
+    params.push(String(district));
+  }
+  if (area) {
+    filters.push('area = ?');
+    params.push(String(area));
+  }
+  if (sound_need_type) {
+    filters.push('sound_need_type = ?');
+    params.push(String(sound_need_type));
   }
   if (issue_severity) {
     filters.push('issue_severity = ?');
@@ -240,7 +249,7 @@ function buildReportFilters(query) {
   return {
     where: filters.length ? `WHERE ${filters.join(' AND ')}` : '',
     params,
-    filters: { start_date, end_date, status, city, category, issue_severity }
+    filters: { start_date, end_date, status, city, issue_severity, district, area, sound_need_type }
   };
 }
 
@@ -815,10 +824,20 @@ router.get('/admin/reports', requireReviewer, async (req, res) => {
     const map = { ...buildMapPoints(allCities, MAP_W, MAP_H), regions: regionLabels(MAP_W), width: MAP_W, height: MAP_H };
     const byRegion = groupByRegion(allCities);
 
+    // Pedidos por polo ou área e evolução mês a mês.
+    const groupBy = req.query.agrupar === 'area' ? 'area' : 'district';
+    const byGroup = await loadGroupStats(pool, where, params, groupBy);
+    const monthly = await loadMonthly(pool, where, params, filters);
+    const filterOptions = await loadFilterOptions(pool, osKindWhere(), OS_KIND_VALUES);
+
     return res.render('admin/reports', {
       title: 'Relatórios',
       map,
       byRegion,
+      byGroup,
+      groupBy,
+      monthly,
+      filterOptions,
       counts,
       recent,
       approvals: approvalRows,
@@ -938,9 +957,12 @@ router.get('/admin/reports', requireReviewer, async (req, res) => {
            WHERE m.done_at BETWEEN ? AND ? ORDER BY m.done_at ASC`, [req.query.start_date, req.query.end_date || req.query.start_date]);
       }
     }
+    const byDistrict = await loadGroupStats(pool, where, params, 'district');
+    const byArea = await loadGroupStats(pool, where, params, 'area');
+    const monthly = monthTitle ? null : await loadMonthly(pool, where, params, filters);
     const filename = monthTitle ? 'relatorio-mensal-' + String(req.query.start_date).slice(0, 7) + '.pdf' : 'relatorio-pedidos-sonorizacao.pdf';
     const pdfBuffer = await createPdfBuffer((doc) => {
-      drawReportsPdf(doc, { statusCounts, bySeverity, byCity, byChurch, slaRows, recent, approvalRows, filters, formatDateTime, monthTitle, maintenance });
+      drawReportsPdf(doc, { statusCounts, bySeverity, byCity, byChurch, slaRows, recent, approvalRows, filters, formatDateTime, monthTitle, maintenance, byDistrict, byArea, monthly });
     }, { margin: 40, size: 'A4', bufferPages: true });
 
     await saveGeneratedDocument({
@@ -964,11 +986,24 @@ router.get('/admin/reports/csv', requireReviewer, async (req, res) => {
   const { where, params } = buildReportFilters(req.query);
 
   function csvValue(value) {
-    const text = String(value ?? '').replace(/"/g, '""');
-    return `"${text}"`;
+    let text = String(value ?? '');
+    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+    return `"${text.replace(/"/g, '""')}"`;
   }
 
   try {
+    if (req.query.resumo === 'polo' || req.query.resumo === 'area') {
+      const byArea = req.query.resumo === 'area';
+      const groups = await loadGroupStats(pool, where, params, byArea ? 'area' : 'district');
+      const out = [
+        [byArea ? 'Área' : 'Polo', 'Pedidos', 'Aprovados', 'Indeferidos', 'Aguardando', 'Aprovação (%)', 'Pedidos respondidos', 'Tempo médio até a 1ª resposta (dias)'].map(csvValue).join(';'),
+        ...groups.map((g) => [g.name, g.total, g.approved, g.rejected, g.pending, g.rate === null ? '' : g.rate, g.answered,
+          g.avgHours === null ? '' : (g.avgHours / 24).toFixed(1).replace('.', ',')].map(csvValue).join(';'))
+      ];
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="pedidos-por-${byArea ? 'area' : 'polo'}.csv"`);
+      return res.send(`\uFEFF${out.join('\n')}`);
+    }
     const [rows] = await pool.query(
       `SELECT protocol, public_code, church_name, church_code, pastor_name, contact,
               city, district, area, sound_need_type, issue_severity, status,
@@ -988,6 +1023,7 @@ router.get('/admin/reports/csv', requireReviewer, async (req, res) => {
       'Contato',
       'Cidade',
       'Polo',
+      'Área',
       'Tipo',
       'Gravidade',
       'Status',
@@ -1007,6 +1043,7 @@ router.get('/admin/reports/csv', requireReviewer, async (req, res) => {
         row.contact,
         row.city,
         row.district,
+        row.area,
         row.sound_need_type,
         row.issue_severity,
         row.status,

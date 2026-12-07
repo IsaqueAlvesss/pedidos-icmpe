@@ -29,18 +29,6 @@
         </select>
       </div>
       <div class="col-12 col-md-2">
-        <label class="form-label">Categoria</label>
-        <select name="category" class="form-select">
-          <option value="">Todas</option>
-          <option value="Som" <%= filters && filters.category === 'Som' ? 'selected' : '' %>>Som</option>
-          <option value="Projecao" <%= filters && filters.category === 'Projecao' ? 'selected' : '' %>>Projeção</option>
-          <option value="Instrumentos" <%= filters && filters.category === 'Instrumentos' ? 'selected' : '' %>>Instrumentos</option>
-          <option value="Informatica" <%= filters && filters.category === 'Informatica' ? 'selected' : '' %>>Informática</option>
-          <option value="Mobiliario" <%= filters && filters.category === 'Mobiliario' ? 'selected' : '' %>>Mobiliário</option>
-          <option value="Outros" <%= filters && filters.category === 'Outros' ? 'selected' : '' %>>Outros</option>
-        </select>
-      </div>
-      <div class="col-12 col-md-2">
         <label class="form-label">Gravidade</label>
         <select name="issue_severity" class="form-select">
           <option value="">Todas</option>
@@ -51,6 +39,33 @@
         </select>
       </div>
       <div class="col-12 col-md-2">
+        <label class="form-label">Tipo de necessidade</label>
+        <select name="sound_need_type" class="form-select">
+          <option value="">Todos</option>
+          <% (filterOptions.needs || []).forEach(function(o) { %>
+            <option value="<%= o.value %>" <%= filters && filters.sound_need_type === o.value ? 'selected' : '' %>><%= o.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Polo</label>
+        <select name="district" class="form-select">
+          <option value="">Todos</option>
+          <% (filterOptions.districts || []).forEach(function(o) { %>
+            <option value="<%= o.value %>" <%= filters && filters.district === o.value ? 'selected' : '' %>><%= o.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Área</label>
+        <select name="area" class="form-select">
+          <option value="">Todos</option>
+          <% (filterOptions.areas || []).forEach(function(o) { %>
+            <option value="<%= o.value %>" <%= filters && filters.area === o.value ? 'selected' : '' %>><%= o.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
         <label class="form-label">Cidade</label>
         <input type="text" name="city" class="form-control" placeholder="Ex: Recife" value="<%= filters && filters.city ? filters.city : '' %>">
       </div>
@@ -186,6 +201,83 @@
         </article>
       <% }) %>
     </div>
+  <% } %>
+</section>
+
+<%
+  const pgLink = function(v) { const q = query.filter(function(p) { return p.indexOf('agrupar=') !== 0; }); if (v === 'area') q.push('agrupar=area'); return '/admin/reports' + (q.length ? '?' + q.join('&') : '') + '#polos'; };
+  const pgMax = byGroup.length ? Math.max.apply(null, byGroup.map(function(g) { return g.total; })) : 1;
+  const csvBase = query.filter(function(p) { return p.indexOf('agrupar=') !== 0 && p.indexOf('resumo=') !== 0; });
+  const csvResumo = '/admin/reports/csv?' + csvBase.concat('resumo=' + (groupBy === 'area' ? 'area' : 'polo')).join('&');
+%>
+<section class="rg-card mt-4 mo-card" id="por-mes">
+  <header class="rg-head">
+    <div>
+      <h2>Pedidos por mês</h2>
+      <p>Quantos pedidos chegaram e quantos a equipe decidiu em cada mês. Se a barra azul passa a cinza com frequência, a fila está crescendo.</p>
+    </div>
+    <div class="mo-legend">
+      <span><i class="mo-in"></i>Chegaram <b><%= monthly.totalIn %></b></span>
+      <span><i class="mo-dec"></i>Decididos <b><%= monthly.totalDecided %></b></span>
+    </div>
+  </header>
+  <% if (!monthly.totalIn && !monthly.totalDecided) { %>
+    <div class="ui-empty"><strong>Sem pedidos nesses meses</strong></div>
+  <% } else { %>
+    <div class="mo-chart" role="img" aria-label="Pedidos recebidos e decididos por mês">
+      <% monthly.months.forEach(function(m) { %>
+        <div class="mo-col" title="<%= m.label %>/<%= m.year %>: <%= m.received %> chegaram, <%= m.decided %> decididos">
+          <div class="mo-bars">
+            <span class="mo-in" style="height: <%= m.received ? Math.max(3, Math.round(m.received / monthly.max * 100)) : 0 %>%"><% if (m.received) { %><em><%= m.received %></em><% } %></span>
+            <span class="mo-dec" style="height: <%= m.decided ? Math.max(3, Math.round(m.decided / monthly.max * 100)) : 0 %>%"><% if (m.decided) { %><em><%= m.decided %></em><% } %></span>
+          </div>
+          <small><%= m.label %><% if (m.showYear) { %><br><%= m.year %><% } %></small>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<section class="rg-card mt-4 pg-card" id="polos">
+  <header class="rg-head">
+    <div>
+      <h2>Pedidos por <%= groupBy === 'area' ? 'área' : 'polo' %></h2>
+      <p>Quantos pedidos cada <%= groupBy === 'area' ? 'área' : 'polo' %> mandou, o que já foi decidido e quanto a equipe levou, em média, para dar a 1ª resposta.</p>
+    </div>
+    <div class="pg-tools">
+      <nav class="pg-switch" aria-label="Agrupar por">
+        <a class="<%= groupBy === 'district' ? 'is-active' : '' %>" href="<%= pgLink('district') %>">Polo</a>
+        <a class="<%= groupBy === 'area' ? 'is-active' : '' %>" href="<%= pgLink('area') %>">Área</a>
+      </nav>
+      <a class="btn btn-sm btn-light" href="<%= csvResumo %>">Baixar planilha</a>
+    </div>
+  </header>
+  <% if (!byGroup.length) { %>
+    <div class="ui-empty"><strong>Sem pedidos no período</strong></div>
+  <% } else { %>
+    <div class="pg-table" role="table">
+      <div class="pg-row pg-th" role="row">
+        <span role="columnheader"><%= groupBy === 'area' ? 'Área' : 'Polo' %></span>
+        <span role="columnheader">Pedidos</span>
+        <span role="columnheader">Aprovados</span>
+        <span role="columnheader">Indeferidos</span>
+        <span role="columnheader">Aguardando</span>
+        <span role="columnheader">Aprovação</span>
+        <span role="columnheader">1ª resposta</span>
+      </div>
+      <% byGroup.forEach(function(g) { %>
+        <div class="pg-row" role="row">
+          <span class="pg-name" role="cell"><%= g.name %></span>
+          <span class="pg-vol" role="cell" data-label="Pedidos"><span class="pg-bar"><i style="width: <%= Math.max(4, Math.round(g.total / pgMax * 100)) %>%"></i></span><b><%= g.total %></b></span>
+          <span role="cell" data-label="Aprovados"><%= g.approved %></span>
+          <span role="cell" data-label="Indeferidos"><%= g.rejected %></span>
+          <span role="cell" data-label="Aguardando" class="<%= g.pending ? 'pg-wait' : '' %>"><%= g.pending %></span>
+          <span role="cell" data-label="Aprovação"><%= g.rate === null ? '—' : g.rate + '%' %></span>
+          <span role="cell" data-label="1ª resposta" title="<%= g.answered %> pedido(s) respondido(s)"><%= g.avgLabel %></span>
+        </div>
+      <% }) %>
+    </div>
+    <p class="pg-foot">Aprovação considera só os pedidos já decididos (aprovados ou indeferidos). 1ª resposta é o tempo entre o envio e a primeira decisão da equipe: aprovar, pedir ajuste ou indeferir.</p>
   <% } %>
 </section>
 
