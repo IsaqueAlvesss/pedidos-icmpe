@@ -1,0 +1,28 @@
+<%- include('../partials/layout-top') %>
+
+<header class="rq-head">
+  <div>
+    <h1>Backup</h1>
+    <p>Cópias de segurança dos pedidos, igrejas, fotos e histórico.</p>
+  </div>
+</header>
+
+<div class="bk-grid-2">
+  <section class="hd-card">
+    <header><h2>Backup automático no servidor</h2><span class="ch-tag is-open">Todo dia às 6h15</span></header>
+    <p class="hd-muted">O servidor guarda sozinho, todos os dias, uma cópia do banco e das fotos dos últimos <strong>14 dias</strong>. Você não precisa fazer nada.</p>
+    <p class="hd-muted">Essas cópias ficam no próprio servidor. Se ele tiver um problema grave, elas podem se perder junto. Por isso, guarde também uma cópia fora dele.</p>
+  </section>
+
+  <section class="hd-card bk-download">
+    <header><h2>Baixar uma cópia agora</h2></header>
+    <p class="hd-muted">Baixa um arquivo com todos os dados do sistema (pedidos, igrejas, equipamentos, manutenções, anotações e as fotos guardadas no banco). Guarde no Google Drive ou num pendrive.</p>
+    <p class="hd-muted">Recomendado: <strong>uma vez por mês</strong>.
+      <% if (last) { %>Último download: <strong><%= formatDateTime(last.created_at) %></strong><%= last.name ? ' por ' + last.name : '' %>.<% } else { %>Ainda não foi baixada nenhuma cópia pelo painel.<% } %>
+    </p>
+    <a class="btn btn-primary" href="/admin/backup/download">Baixar backup (.sql.gz)</a>
+    <p class="bk-foot">O arquivo tem dados das igrejas e telefones dos pastores: não compartilhe.</p>
+  </section>
+</div>
+
+<%- include('../partials/layout-bottom') %>

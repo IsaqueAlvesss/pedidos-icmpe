@@ -36,6 +36,80 @@
     </div>
   </div>
 </section>
+<section class="bk-card mt-mb" id="equipamentos">
+  <header class="bk-card-head mt-head">
+    <h2>Equipamentos da igreja</h2>
+    <% if (equipOn && !showEquipForm) { %><a class="btn btn-sm btn-primary" href="?equip=novo#equipamentos">+ Adicionar</a><% } %>
+  </header>
+  <% if (!equipOn) { %>
+    <p class="nt-off">O inventário fica disponível assim que o servidor reiniciar (ele cria a tabela sozinho).</p>
+  <% } else { %>
+    <% if (equipment.length) { const totalItems = equipment.reduce(function(t, e) { return t + (Number(e.quantity) || 0); }, 0); %>
+      <div class="mt-sum">
+        <span><strong><%= totalItems %></strong> ite<%= totalItems === 1 ? 'm' : 'ns' %> cadastrado<%= totalItems === 1 ? '' : 's' %></span>
+        <% if (equipAttention) { %><span class="eq-warn-sum"><strong><%= equipAttention %></strong> precisa<%= equipAttention === 1 ? '' : 'm' %> de atenção</span><% } %>
+      </div>
+    <% } %>
+
+    <% if (showEquipForm) { const e = editingEquip || {}; %>
+      <form method="post" action="/admin/churches/<%= encodeURIComponent(church.church_code) %>/equipment" class="mt-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (e.id) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+        <label>Tipo
+          <select name="category" class="form-select">
+            <% EQUIP_CATEGORIES.forEach(function(c) { %><option <%= e.category === c ? 'selected' : '' %>><%= c %></option><% }) %>
+          </select>
+        </label>
+        <label class="is-wide">Marca e modelo<input type="text" name="description" class="form-control" maxlength="150" value="<%= e.description || '' %>" placeholder="Ex.: Behringer X32, JBL EON 715" required></label>
+        <label>Quantidade<input type="number" name="quantity" class="form-control" min="1" max="999" value="<%= e.quantity || 1 %>"></label>
+        <label>Ano de compra<input type="number" name="acquired_year" class="form-control" min="1970" max="<%= new Date().getFullYear() %>" value="<%= e.acquired_year || '' %>" placeholder="Ex.: 2019"></label>
+        <label>Estado
+          <select name="condition" class="form-select">
+            <% EQUIP_CONDITIONS.forEach(function(c) { %><option <%= (e.condition || 'Bom') === c ? 'selected' : '' %>><%= c %></option><% }) %>
+          </select>
+        </label>
+        <label class="is-wide">Observação (opcional)<input type="text" name="notes" class="form-control" maxlength="255" value="<%= e.notes || '' %>" placeholder="Ex.: canal 3 com chiado"></label>
+        <div class="mt-form-foot">
+          <a class="btn btn-light" href="/admin/churches/<%= encodeURIComponent(church.church_code) %>/history#equipamentos">Cancelar</a>
+          <button class="btn btn-primary" type="submit"><%= e.id ? 'Salvar alterações' : 'Adicionar equipamento' %></button>
+        </div>
+      </form>
+    <% } %>
+
+    <% if (!equipment.length && !showEquipForm) { %>
+      <div class="bk-empty"><strong>Nenhum equipamento cadastrado</strong><span>Cadastre a mesa, as caixas e os microfones para saber o que está velho ou dando problema.</span></div>
+    <% } else if (equipment.length) { let lastCat = ''; %>
+      <ul class="eq-list">
+        <% equipment.forEach(function(e) { const showCat = e.category !== lastCat; lastCat = e.category; %>
+          <% if (showCat) { %><li class="eq-cat"><%= e.category %></li><% } %>
+          <li class="eq-item">
+            <span class="eq-qty"><%= e.quantity %>×</span>
+            <span class="eq-main">
+              <strong><%= e.description %></strong>
+              <small>
+                <%= e.acquired_year ? 'Comprado em ' + e.acquired_year + ' (' + e.age + ' ano' + (e.age === 1 ? '' : 's') + ')' : 'Ano de compra não informado' %>
+                <% if (e.notes) { %> · <%= e.notes %><% } %>
+              </small>
+            </span>
+            <span class="eq-flags">
+              <span class="eq-cond is-<%= String(e.condition).toLowerCase() %>"><%= e.condition %></span>
+              <% if (e.old) { %><span class="eq-flag">Mais de <%= EQUIP_OLD_YEARS %> anos</span><% } %>
+              <% if (e.repairs >= 2) { %><span class="eq-flag"><%= e.repairs %> manutenções</span><% } %>
+            </span>
+            <span class="eq-actions">
+              <a class="btn btn-sm btn-light" href="?equip=<%= e.id %>#equipamentos">Editar</a>
+              <form method="post" action="/admin/equipment/<%= e.id %>/delete" class="m-0" data-confirm="Remover este equipamento do inventário?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="nt-del" type="submit" title="Remover" aria-label="Remover equipamento">✕</button>
+              </form>
+            </span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  <% } %>
+</section>
+
 <section class="bk-card mt-mb" id="manutencao">
   <header class="bk-card-head mt-head">
     <h2>Histórico de manutenção</h2>

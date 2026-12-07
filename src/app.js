@@ -157,4 +157,6 @@ app.use((req, res) => {
 const port = Number(process.env.APP_PORT || 3000);
 app.listen(port, () => {
   console.log(`Servidor iniciado em http://localhost:${port}`);
+  // Acrescenta colunas/tabelas novas que ainda faltem no banco (nunca apaga dados)
+  if (process.env.AUTO_MIGRATE !== '0') require('./utils/autoMigrate').runAutoMigrations().catch((err) => console.error(err));
 });

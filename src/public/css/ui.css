@@ -916,3 +916,36 @@ body.tv { margin: 0; min-height: 100vh; background: var(--ink); color: #fff; fon
   .tri-top, .tri-tools, .tri-head { flex-wrap: wrap; }
   .ui a, .ui strong, .ui p { overflow-wrap: anywhere; }
 }
+
+/* ===== Equipamentos da igreja ===== */
+.eq-warn-sum { color: #A86A00; }
+.eq-warn-sum strong { color: #A86A00 !important; }
+.eq-list { list-style: none; margin: 0; padding: 0; }
+.eq-cat { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.eq-cat:first-child { padding-top: 0; }
+.eq-item { display: grid; grid-template-columns: 40px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; }
+.eq-item + .eq-item { border-top: 1px dashed var(--line); }
+.eq-qty { font-weight: 800; color: var(--brand); font-size: .95rem; }
+.eq-main { display: grid; min-width: 0; }
+.eq-main strong { color: var(--ink); font-weight: 800; }
+.eq-main small { color: var(--muted); font-weight: 600; }
+.eq-flags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.eq-cond { font-size: .74rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+.eq-cond.is-bom { background: #E6F6EF; color: var(--green); }
+.eq-cond.is-regular { background: var(--brand-50); color: var(--brand); }
+.eq-cond.is-ruim { background: #FDF3E1; color: #A86A00; }
+.eq-cond.is-parado { background: #FDE8E8; color: var(--red); }
+.eq-flag { font-size: .74rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #FDF3E1; color: #A86A00; }
+.eq-actions { display: flex; gap: 4px; align-items: center; }
+.eq-actions .btn { border-radius: 10px; font-weight: 700; }
+@media (max-width: 720px) {
+  .eq-item { grid-template-columns: 34px 1fr; }
+  .eq-flags, .eq-actions { grid-column: 2; justify-content: flex-start; }
+}
+
+/* ===== Backup ===== */
+.bk-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.bk-grid-2 .hd-card p { line-height: 1.55; margin-bottom: 10px; }
+.bk-download .btn { border-radius: 12px; font-weight: 800; padding: 11px 18px; margin-top: 4px; }
+.bk-foot { margin: 12px 0 0 !important; color: #A86A00; font-size: .82rem; font-weight: 700; }
+@media (max-width: 900px) { .bk-grid-2 { grid-template-columns: 1fr; } }

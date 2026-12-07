@@ -17,6 +17,10 @@ async function syncOfficialChurches() {
 const { buildMapPoints, regionLabels, groupByRegion } = require('../utils/peCoords');
 const { hasColumn, hasTable } = require('../utils/schemaFeatures');
 
+const EQUIP_CATEGORIES = ['Mesa de som', 'Caixa de som', 'Amplificador', 'Microfone', 'Retorno', 'Cabos e acessórios', 'Instrumento', 'Outros'];
+const EQUIP_CONDITIONS = ['Bom', 'Regular', 'Ruim', 'Parado'];
+const EQUIP_OLD_YEARS = 8; // a partir de quantos anos de uso o equipamento é sinalizado
+
 // ---- Pedido urgente (colunas criadas pela migração 2026-12-04) ----
 async function urgentSql() {
   const on = await hasColumn('requests', 'urgent_at');
@@ -1094,9 +1098,25 @@ router.get('/admin/churches/:code/history', requireReviewer, async (req, res) =>
     const repeated = [...eqCount.values()].filter((e) => e.n >= 2).sort((a, b) => b.n - a.n);
     const maintCost = maintenance.reduce((t, m) => t + (Number(m.cost) || 0), 0);
     const fromRequest = req.query.pedido ? requests.find((r) => String(r.id) === String(req.query.pedido)) || null : null;
+    const equipOn = await hasTable('church_equipment');
+    const [equipment] = equipOn ? await pool.query(
+      `SELECT * FROM church_equipment WHERE church_code = ?
+       ORDER BY FIELD(category, ${EQUIP_CATEGORIES.map(() => '?').join(',')}), description`, [code, ...EQUIP_CATEGORIES]) : [[]];
+    const thisYear = new Date().getFullYear();
+    equipment.forEach((e) => {
+      e.age = e.acquired_year ? thisYear - e.acquired_year : null;
+      e.old = e.age !== null && e.age >= EQUIP_OLD_YEARS;
+      // quantas manutenções citam este equipamento
+      const key = String(e.description || '').trim().toLowerCase();
+      e.repairs = key ? maintenance.filter((m) => String(m.equipment || '').toLowerCase().includes(key) || key.includes(String(m.equipment || '').trim().toLowerCase())).length : 0;
+    });
+    const equipAttention = equipment.filter((e) => ['Ruim', 'Parado'].includes(e.condition) || e.old || e.repairs >= 2).length;
+    const editingEquip = req.query.equip ? equipment.find((e) => String(e.id) === String(req.query.equip)) || null : null;
     return res.render('admin/church-history', {
       title: church.church_name, church, requests, stats, formatDate,
-      maintOn, maintenance, repeated, maintCost, fromRequest, showMaintForm: Boolean(fromRequest) || req.query.manutencao === '1'
+      maintOn, maintenance, repeated, maintCost, fromRequest, showMaintForm: Boolean(fromRequest) || req.query.manutencao === '1',
+      equipOn, equipment, equipAttention, editingEquip, showEquipForm: Boolean(editingEquip) || req.query.equip === 'novo',
+      EQUIP_CATEGORIES, EQUIP_CONDITIONS, EQUIP_OLD_YEARS
     });
   } catch (err) {
     console.error(err);
@@ -1138,6 +1158,73 @@ router.post('/admin/notes/:id/delete', requireReviewer, async (req, res) => {
 
 // ---- Histórico de manutenção da igreja ----
 const MAINT_KINDS = ['Manutenção', 'Troca', 'Compra', 'Instalação', 'Visita técnica'];
+
+// ---- Backup: cópia do banco para guardar fora do servidor ----
+router.get('/admin/backup', requireAdmin, async (req, res) => {
+  let last = null;
+  try {
+    const [rows] = await pool.query("SELECT a.created_at, u.name FROM audit_logs a LEFT JOIN (SELECT id, name FROM users) u ON u.id = a.user_id WHERE a.action = 'BACKUP_DOWNLOAD' ORDER BY a.created_at DESC LIMIT 1");
+    last = rows[0] || null;
+  } catch (err) { console.error(err); }
+  return res.render('admin/backup', { title: 'Backup', last, formatDateTime });
+});
+
+router.get('/admin/backup/download', requireAdmin, async (req, res) => {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  try {
+    await pool.query('INSERT INTO audit_logs (user_id, action, meta_json) VALUES (?, ?, ?)', [req.session.user.id, 'BACKUP_DOWNLOAD', JSON.stringify({ at: new Date().toISOString() })]);
+  } catch (err) { console.error(err); }
+  res.setHeader('Content-Type', 'application/gzip');
+  res.setHeader('Content-Disposition', 'attachment; filename="backup-sonorizacao-' + stamp + '.sql.gz"');
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await require('../utils/dbBackup').streamBackup(res);
+  } catch (err) {
+    console.error('Falha no backup:', err);
+    if (!res.headersSent) return res.status(500).send('Não foi possível gerar o backup.');
+    res.destroy(err);
+  }
+});
+
+// ---- Equipamentos da igreja (inventário) ----
+router.post('/admin/churches/:code/equipment', requireReviewer, async (req, res) => {
+  const code = String(req.params.code || '').trim();
+  const back = '/admin/churches/' + encodeURIComponent(code) + '/history';
+  const id = Number(req.body.id) || null;
+  const category = EQUIP_CATEGORIES.includes(req.body.category) ? req.body.category : 'Outros';
+  const description = String(req.body.description || '').trim().slice(0, 150);
+  const quantity = Math.min(999, Math.max(1, parseInt(req.body.quantity, 10) || 1));
+  const yearNum = parseInt(req.body.acquired_year, 10);
+  const year = yearNum >= 1970 && yearNum <= new Date().getFullYear() ? yearNum : null;
+  const condition = EQUIP_CONDITIONS.includes(req.body.condition) ? req.body.condition : 'Bom';
+  const notes = String(req.body.notes || '').trim().slice(0, 255) || null;
+  if (!description) { req.flash('error', 'Informe o equipamento (marca e modelo).'); return res.redirect(back + '?equip=' + (id || 'novo') + '#equipamentos'); }
+  try {
+    if (id) {
+      await pool.query(
+        'UPDATE church_equipment SET category = ?, description = ?, quantity = ?, acquired_year = ?, `condition` = ?, notes = ?, updated_by = ? WHERE id = ? AND church_code = ?',
+        [category, description, quantity, year, condition, notes, req.session.user.id, id, code]);
+      req.flash('success', 'Equipamento atualizado.');
+    } else {
+      await pool.query(
+        'INSERT INTO church_equipment (church_code, category, description, quantity, acquired_year, `condition`, notes, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [code, category, description, quantity, year, condition, notes, req.session.user.id]);
+      req.flash('success', 'Equipamento cadastrado.');
+    }
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Não foi possível salvar o equipamento.');
+  }
+  return res.redirect(back + '#equipamentos');
+});
+
+router.post('/admin/equipment/:id/delete', requireReviewer, async (req, res) => {
+  const [rows] = await pool.query('SELECT church_code FROM church_equipment WHERE id = ? LIMIT 1', [req.params.id]).catch(() => [[]]);
+  if (!rows[0]) return res.redirect('/admin/churches');
+  await pool.query('DELETE FROM church_equipment WHERE id = ?', [req.params.id]);
+  req.flash('success', 'Equipamento removido do inventário.');
+  return res.redirect('/admin/churches/' + encodeURIComponent(rows[0].church_code) + '/history#equipamentos');
+});
 router.post('/admin/churches/:code/maintenance', requireReviewer, async (req, res) => {
   const code = String(req.params.code || '').trim();
   const back = '/admin/churches/' + encodeURIComponent(code) + '/history';

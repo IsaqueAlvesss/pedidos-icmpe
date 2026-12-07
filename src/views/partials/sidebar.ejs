@@ -26,7 +26,8 @@
   ];
   const admin = [
     { href: '/admin/users', label: 'Equipe', icon: 'team' },
-    { href: '/admin/audit', label: 'Histórico', icon: 'log' }
+    { href: '/admin/audit', label: 'Histórico', icon: 'log' },
+    { href: '/admin/backup', label: 'Backup', icon: 'log' }
   ];
   const nameParts = currentUser && currentUser.name ? currentUser.name.trim().split(/\s+/) : [];
   const initials = nameParts.length ? (nameParts[0][0] + (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : '')).toUpperCase() : 'U';
