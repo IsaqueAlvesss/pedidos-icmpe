@@ -466,9 +466,9 @@ router.get('/os/comprovante/:protocol', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!receipt || receipt.protocol !== req.params.protocol) return res.status(403).send('O comprovante está disponível na sessão que enviou o pedido.');
   try {
-    const [rows] = await pool.query('SELECT id, church_name, church_code, public_code, protocol, created_at FROM requests WHERE id = ? AND protocol = ?', [receipt.id, receipt.protocol]);
+    const [rows] = await pool.query('SELECT id, church_name, church_code, city, pastor_name, requester_name, sound_need_type, public_code, protocol, created_at FROM requests WHERE id = ? AND protocol = ?', [receipt.id, receipt.protocol]);
     if (!rows.length) return res.status(404).send('Pedido não encontrado.');
-    const buffer = await createPdfBuffer(doc => drawReceiptPdf(doc, rows[0]), { size: 'A4', margin: 42 });
+    const buffer = await createPdfBuffer(doc => drawReceiptPdf(doc, rows[0], { siteUrl: (req.app && req.app.locals.siteUrl) || process.env.APP_URL || '' }), { size: 'A4', margin: 42 });
     res.attachment('comprovante-' + rows[0].protocol + '.pdf');
     return res.send(buffer);
   } catch (error) {
