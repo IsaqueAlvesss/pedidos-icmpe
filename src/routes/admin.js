@@ -16,6 +16,7 @@ async function syncOfficialChurches() {
 }
 const { buildMapPoints, regionLabels, groupByRegion } = require('../utils/peCoords');
 const { hasColumn, hasTable } = require('../utils/schemaFeatures');
+const { KINDS: REPLY_KINDS, seedIfEmpty: seedReplyTemplates, loadTemplates } = require('../utils/replyTemplates');
 
 const EQUIP_CATEGORIES = ['Mesa de som', 'Caixa de som', 'Amplificador', 'Microfone', 'Retorno', 'Cabos e acessórios', 'Instrumento', 'Outros'];
 const EQUIP_CONDITIONS = ['Bom', 'Regular', 'Ruim', 'Parado'];
@@ -695,7 +696,9 @@ router.get('/admin/requests/:id', requireReviewer, async (req, res) => {
       const idx = ids.indexOf(requestId);
       fila = { total: ids.length, position: idx >= 0 ? idx + 1 : null, nextId: idx >= 0 ? ids[idx + 1] || null : ids[0] || null };
     }
+    const replyTemplates = await loadTemplates();
     return res.render('admin/request-detail', {
+      replyTemplates,
       title: `Analisar OS ${request.protocol}`,
       fila,
       planningOn: await hasColumn('requests', 'planning_semester'),
@@ -1183,6 +1186,111 @@ router.get('/admin/backup/download', requireAdmin, async (req, res) => {
     console.error('Falha no backup:', err);
     if (!res.headersSent) return res.status(500).send('Não foi possível gerar o backup.');
     res.destroy(err);
+  }
+});
+
+// ---- Respostas prontas (a equipe edita os textos) ----
+router.get('/admin/respostas', requireReviewer, async (req, res) => {
+  const on = await hasTable('reply_templates');
+  let templates = [];
+  if (on) {
+    try {
+      await seedReplyTemplates();
+      [templates] = await pool.query('SELECT * FROM reply_templates ORDER BY kind, sort_order, id');
+    } catch (err) { console.error(err); }
+  }
+  const editing = req.query.editar ? templates.find((t) => String(t.id) === String(req.query.editar)) || null : null;
+  const newKind = REPLY_KINDS[req.query.novo] ? req.query.novo : null;
+  return res.render('admin/reply-templates', { title: 'Respostas prontas', on, templates, kinds: REPLY_KINDS, editing, newKind });
+});
+
+router.post('/admin/respostas', requireReviewer, async (req, res) => {
+  const id = Number(req.body.id) || null;
+  const kind = REPLY_KINDS[req.body.kind] ? req.body.kind : null;
+  const label = String(req.body.label || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const body = String(req.body.body || '').trim().slice(0, 2000);
+  if (!kind || !label || !body) {
+    req.flash('error', 'Preencha o nome do botão e o texto.');
+    return res.redirect('/admin/respostas' + (id ? '?editar=' + id : '?novo=' + (kind || 'adjust')));
+  }
+  try {
+    if (id) {
+      await pool.query('UPDATE reply_templates SET kind = ?, label = ?, body = ?, updated_by = ? WHERE id = ?', [kind, label, body, req.session.user.id, id]);
+      req.flash('success', 'Resposta atualizada.');
+    } else {
+      const [[{ next }]] = await pool.query('SELECT COALESCE(MAX(sort_order), 0) + 10 AS next FROM reply_templates WHERE kind = ?', [kind]);
+      await pool.query('INSERT INTO reply_templates (kind, label, body, sort_order, updated_by) VALUES (?, ?, ?, ?, ?)', [kind, label, body, next, req.session.user.id]);
+      req.flash('success', 'Resposta criada. Ela já aparece no pedido.');
+    }
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Não foi possível salvar a resposta.');
+  }
+  return res.redirect('/admin/respostas#' + kind);
+});
+
+router.post('/admin/respostas/:id/delete', requireReviewer, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM reply_templates WHERE id = ?', [req.params.id]);
+    req.flash('success', 'Resposta removida.');
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Não foi possível remover.');
+  }
+  return res.redirect('/admin/respostas');
+});
+
+router.post('/admin/respostas/:id/move', requireReviewer, async (req, res) => {
+  // Sobe ou desce a resposta na ordem dos botões
+  try {
+    const [[cur]] = await pool.query('SELECT id, kind, sort_order FROM reply_templates WHERE id = ?', [req.params.id]);
+    if (cur) {
+      const up = req.body.dir === 'up';
+      const [[other]] = await pool.query(
+        `SELECT id, sort_order FROM reply_templates WHERE kind = ? AND sort_order ${up ? '<' : '>'} ? ORDER BY sort_order ${up ? 'DESC' : 'ASC'} LIMIT 1`,
+        [cur.kind, cur.sort_order]);
+      if (other) {
+        await pool.query('UPDATE reply_templates SET sort_order = ? WHERE id = ?', [other.sort_order, cur.id]);
+        await pool.query('UPDATE reply_templates SET sort_order = ? WHERE id = ?', [cur.sort_order, other.id]);
+      }
+    }
+  } catch (err) { console.error(err); }
+  return res.redirect('/admin/respostas');
+});
+
+// ---- Planilha do inventário de todas as igrejas ----
+router.get('/admin/equipment.csv', requireReviewer, async (req, res) => {
+  if (!(await hasTable('church_equipment'))) {
+    req.flash('error', 'O inventário ainda não está disponível.');
+    return res.redirect('/admin/churches');
+  }
+  // Aspas e proteção contra fórmulas (texto começando com = + - @ vira texto no Excel)
+  const cell = (v) => {
+    let t = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return '"' + t.replace(/"/g, '""') + '"';
+  };
+  try {
+    const [rows] = await pool.query(
+      `SELECT e.*, c.church_name, c.city, c.district
+       FROM church_equipment e LEFT JOIN churches c ON c.church_code = e.church_code
+       ORDER BY c.church_name, e.category, e.description`);
+    const year = new Date().getFullYear();
+    const header = ['Igreja', 'Código', 'Cidade', 'Polo', 'Tipo', 'Marca e modelo', 'Quantidade', 'Ano de compra', 'Anos de uso', 'Estado', 'Precisa de atenção', 'Observação', 'Atualizado em'];
+    const lines = [header.map(cell).join(';')].concat(rows.map((e) => {
+      const age = e.acquired_year ? year - e.acquired_year : '';
+      const attention = ['Ruim', 'Parado'].includes(e.condition) || (age !== '' && age >= EQUIP_OLD_YEARS) ? 'Sim' : 'Não';
+      return [e.church_name || '', e.church_code, e.city || '', e.district || '', e.category, e.description, e.quantity,
+        e.acquired_year || '', age, e.condition, attention, e.notes || '', formatDateTime(e.updated_at)].map(cell).join(';');
+    }));
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="inventario-equipamentos-' + stamp + '.csv"');
+    return res.send('\uFEFF' + lines.join('\r\n'));
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Não foi possível gerar a planilha.');
+    return res.redirect('/admin/churches');
   }
 });
 

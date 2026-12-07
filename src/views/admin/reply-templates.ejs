@@ -1,0 +1,80 @@
+<%- include('../partials/layout-top') %>
+
+<header class="rq-head">
+  <div>
+    <h1>Respostas prontas</h1>
+    <p>Os botões de texto que aparecem no pedido. Clicar num botão coloca o texto no campo, e dá para ajustar antes de enviar.</p>
+  </div>
+</header>
+
+<% if (!on) { %>
+  <section class="hd-card"><p class="hd-muted m-0">As respostas prontas ficam disponíveis assim que o servidor reiniciar (ele cria a tabela sozinho).</p></section>
+<% } else { %>
+  <% const formKind = editing ? editing.kind : newKind; %>
+  <% if (formKind) { const t = editing || {}; %>
+    <section class="ch-form-card" id="form">
+      <header>
+        <h2><%= editing ? 'Editar resposta' : 'Nova resposta em “' + kinds[formKind].label + '”' %></h2>
+        <a class="ch-close" href="/admin/respostas" aria-label="Fechar">✕</a>
+      </header>
+      <form method="post" action="/admin/respostas" class="rt-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (t.id) { %><input type="hidden" name="id" value="<%= t.id %>"><% } %>
+        <label>Onde aparece
+          <select name="kind" class="form-select">
+            <% Object.keys(kinds).forEach(function(k) { %><option value="<%= k %>" <%= formKind === k ? 'selected' : '' %>><%= kinds[k].label %></option><% }) %>
+          </select>
+        </label>
+        <label>Nome do botão<input type="text" name="label" class="form-control" maxlength="60" value="<%= t.label || '' %>" placeholder="Ex.: Foto da etiqueta" required></label>
+        <label class="is-full">Texto
+          <textarea name="body" rows="4" class="form-control" maxlength="2000" placeholder="Ex.: Envie uma foto da etiqueta que fica atrás do equipamento, com a marca e o modelo legíveis." required><%= t.body || '' %></textarea>
+        </label>
+        <div class="mt-form-foot">
+          <a class="btn btn-light" href="/admin/respostas">Cancelar</a>
+          <button class="btn btn-primary" type="submit"><%= t.id ? 'Salvar alterações' : 'Criar resposta' %></button>
+        </div>
+      </form>
+    </section>
+  <% } %>
+
+  <div class="rt-grid">
+    <% Object.keys(kinds).forEach(function(k) { const list = templates.filter(function(t) { return t.kind === k; }); %>
+      <section class="hd-card rt-group" id="<%= k %>">
+        <header>
+          <h2><%= kinds[k].label %></h2>
+          <a class="btn btn-sm btn-primary" href="/admin/respostas?novo=<%= k %>#form">+ Nova</a>
+        </header>
+        <p class="rt-hint"><%= kinds[k].hint %></p>
+        <% if (!list.length) { %>
+          <p class="hd-muted">Nenhuma resposta. Use “+ Nova” para criar.</p>
+        <% } else { %>
+          <ul class="rt-list">
+            <% list.forEach(function(t, i) { %>
+              <li class="<%= editing && editing.id === t.id ? 'is-editing' : '' %>">
+                <div class="rt-main">
+                  <strong>+ <%= t.label %></strong>
+                  <p><%= t.body %></p>
+                </div>
+                <div class="rt-actions">
+                  <% if (i > 0) { %>
+                    <form method="post" action="/admin/respostas/<%= t.id %>/move" class="m-0"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="up"><button class="rt-icon" type="submit" title="Subir" aria-label="Subir">↑</button></form>
+                  <% } %>
+                  <% if (i < list.length - 1) { %>
+                    <form method="post" action="/admin/respostas/<%= t.id %>/move" class="m-0"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="down"><button class="rt-icon" type="submit" title="Descer" aria-label="Descer">↓</button></form>
+                  <% } %>
+                  <a class="btn btn-sm btn-light" href="/admin/respostas?editar=<%= t.id %>#form">Editar</a>
+                  <form method="post" action="/admin/respostas/<%= t.id %>/delete" class="m-0" data-confirm="Remover a resposta “<%= t.label %>”?">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="nt-del" type="submit" title="Remover" aria-label="Remover resposta">✕</button>
+                  </form>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('../partials/layout-bottom') %>

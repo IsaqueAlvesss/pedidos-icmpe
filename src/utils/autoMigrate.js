@@ -92,6 +92,22 @@ const STEPS = [
       PRIMARY KEY (id),
       KEY idx_church_equipment_church (church_code)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`]
+  },
+  {
+    name: 'tabela reply_templates (respostas prontas)',
+    needed: async () => true,
+    sql: [`CREATE TABLE IF NOT EXISTS reply_templates (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      kind VARCHAR(20) NOT NULL,
+      label VARCHAR(60) NOT NULL,
+      body TEXT NOT NULL,
+      sort_order INT NOT NULL DEFAULT 0,
+      updated_by INT UNSIGNED NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      KEY idx_reply_templates_kind (kind, sort_order)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`]
   }
 ];
 

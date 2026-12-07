@@ -39,27 +39,11 @@
   ];
   const queuedNotes = notifications.filter(function(n) { return n.status === 'queued'; });
   const pastorWa = whatsappUrl(request.contact, `A Paz do Senhor, pastor! Sou da equipe técnica de sonorização da ICM Pernambuco e falo sobre o pedido ${code} (${request.church_name || ''}).`);
-  const adjustChips = [
-    ['Vídeo do problema', 'Envie um vídeo curto (até 1 minuto) mostrando o problema acontecendo, com o som ligado.'],
-    ['Foto da mesa', 'Envie uma foto de perto da mesa de som, mostrando o modelo e as conexões atrás.'],
-    ['Fotos das caixas', 'Envie fotos das caixas de som e dos retornos, mostrando onde estão e os cabos ligados.'],
-    ['Cabos', 'Envie fotos de perto dos cabos e conectores onde o problema aparece.'],
-    ['Modelo', 'Informe a marca e o modelo do equipamento com defeito (fica numa etiqueta atrás ou embaixo).']
-  ];
-  const opinionChips = [
-    ['Caixa com defeito', 'Caixa de som com defeito confirmado no vídeo (corte/chiado). Solicitar manutenção ou troca.'],
-    ['Mesa com defeito', 'Mesa de som com falha em canais confirmada nas evidências. Solicitar manutenção.'],
-    ['Microfones', 'Microfones sem fio com falha/interferência. Solicitar manutenção ou reposição.'],
-    ['Cabeamento', 'Cabos e conectores danificados. Solicitar substituição do cabeamento.'],
-    ['Equipamento insuficiente', 'O sistema atual não atende ao tamanho do templo. Solicitar aquisição de equipamento.'],
-    ['Instalação nova', 'Templo sem sonorização instalada. Solicitar projeto e instalação.']
-  ];
-  const rejectChips = [
-    ['Não é sonorização', 'O pedido não trata de sonorização. Procure o setor responsável.'],
-    ['Resolve localmente', 'O problema pode ser resolvido localmente com ajuste simples, sem abertura no COMBENS. A equipe orientará o pastor.'],
-    ['Repetido', 'Já existe outro pedido para o mesmo problema desta igreja.'],
-    ['Sem resposta', 'Não recebemos as informações solicitadas a tempo. Abra um novo pedido quando puder enviá-las.']
-  ];
+  // Respostas prontas: editáveis pela equipe em /admin/respostas
+  const rt = (typeof replyTemplates !== 'undefined' && replyTemplates) || { adjust: [], opinion: [], reject: [] };
+  const adjustChips = rt.adjust;
+  const opinionChips = rt.opinion;
+  const rejectChips = rt.reject;
 %>
 <div class="ui-bleed">
 <% const isUrgent = !!request.urgent_at && !['CONCLUIDA', 'RECUSADO'].includes(request.status); %>
@@ -263,7 +247,7 @@
           <div>
             <label class="form-label" for="opinion">Parecer técnico</label>
             <textarea id="opinion" name="technical_opinion" rows="3" class="form-control" placeholder="Ex.: alto-falante da caixa esquerda danificado; trocar. Mesa ok."><%= request.technical_opinion || '' %></textarea>
-            <div class="tri-chips mt-2"><% opinionChips.forEach(function(c) { %><button type="button" data-template-target="technical_opinion" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+            <div class="tri-chips mt-2"><% opinionChips.forEach(function(c) { %><button type="button" data-template-target="technical_opinion" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %><a class="tri-chips-edit" href="/admin/respostas" title="Editar respostas prontas">editar textos</a></div>
             <div class="form-text">Sai no PDF do pedido.</div>
           </div>
           <button class="btn btn-success" type="submit" data-approve-btn <%= approveReady ? '' : 'disabled' %>>Aprovar para o COMBENS</button>
@@ -275,7 +259,7 @@
             <div class="tri-block tri-panel">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
               <input type="hidden" name="action" value="request_adjustments">
-              <div class="tri-chips"><% adjustChips.forEach(function(c) { %><button type="button" data-template-target="adjustment_request" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+              <div class="tri-chips"><% adjustChips.forEach(function(c) { %><button type="button" data-template-target="adjustment_request" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %><a class="tri-chips-edit" href="/admin/respostas" title="Editar respostas prontas">editar textos</a></div>
               <textarea name="adjustment_request" rows="4" class="form-control" placeholder="O que o pastor precisa enviar" required></textarea>
               <button class="btn btn-warning" type="submit">Enviar ao pastor</button>
             </div>
@@ -286,7 +270,7 @@
             <div class="tri-block tri-panel">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>"><% if (typeof fila !== 'undefined' && fila) { %><input type="hidden" name="fila" value="1"><% } %>
               <input type="hidden" name="action" value="reject">
-              <div class="tri-chips"><% rejectChips.forEach(function(c) { %><button type="button" data-template-target="rejected_reason" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %></div>
+              <div class="tri-chips"><% rejectChips.forEach(function(c) { %><button type="button" data-template-target="rejected_reason" data-template="<%= c[1] %>">+ <%= c[0] %></button><% }) %><a class="tri-chips-edit" href="/admin/respostas" title="Editar respostas prontas">editar textos</a></div>
               <textarea name="rejected_reason" rows="3" class="form-control" placeholder="Motivo (o pastor vai ler)" required></textarea>
               <button class="btn btn-outline-danger" type="submit">Indeferir pedido</button>
             </div>
