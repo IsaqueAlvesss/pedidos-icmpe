@@ -16,7 +16,7 @@ function generateOsProtocol() {
 }
 
 function generatePublicCode() {
-  const rand = crypto.randomBytes(8).toString('hex').toUpperCase();
+  const rand = crypto.randomInt(1000, 10000);
   return `OS-${rand}`;
 }
 

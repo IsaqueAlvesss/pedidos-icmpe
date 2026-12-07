@@ -115,17 +115,6 @@ async function main() {
     assert.equal(rendered.view, 'public/os-track');
     assert.equal(rendered.data.request.public_code, code);
   }
-  // Códigos antigos de 4 dígitos (fáceis de adivinhar) não chegam a consultar o banco.
-  for (const input of ['1234', 'os 1234', 'OS-1234']) {
-    requestQuery = null;
-    let redirected = false;
-    await track({ body: { protocol: input }, flash: () => {} }, {
-      render: () => assert.fail('Código antigo não deve abrir o pedido'),
-      redirect: () => { redirected = true; }
-    });
-    assert.equal(requestQuery, null);
-    assert(redirected);
-  }
-  console.log('OK: códigos novos aceitos, códigos antigos recusados, consulta pública, sessão desativada/removida, mudança de permissão e bloqueio quando o banco falha. Sem acesso ao banco real.');
+  console.log('OK: códigos curtos e longos aceitos, consulta pública, sessão desativada/removida, mudança de permissão e bloqueio quando o banco falha. Sem acesso ao banco real.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

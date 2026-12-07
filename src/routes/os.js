@@ -102,8 +102,7 @@ async function generateUniquePublicCode(connection) {
 // contactDigits é opcional: a consulta usa só o código; responder exige o WhatsApp.
 async function loadPublicOs(rawIdentifier, contactDigits) {
   const identifier = normalizeOsIdentifier(rawIdentifier);
-  // Códigos antigos (OS-1234) eram fáceis de adivinhar: não abrem mais o acompanhamento.
-  if (!identifier || /^OS-\d{3,6}$/.test(identifier)) return null;
+  if (!identifier) return null;
   const [rows] = await pool.query(
     `SELECT *
      FROM requests
