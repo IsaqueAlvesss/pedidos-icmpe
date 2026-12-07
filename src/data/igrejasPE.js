@@ -25,14 +25,24 @@ const POLOS_PE = [...new Set([...IGREJAS_PE.values()].map(c => c.district))].sor
 function findIgreja(code) {
   return IGREJAS_PE.get(String(code || '').replace(/\D/g, '')) || null;
 }
+// O que foi editado no painel (tabela churches) vale mais que a relação oficial;
+// a relação só completa os campos que estiverem vazios no cadastro.
 function resolveChurch(code, saved = null) {
   const official = findIgreja(code);
   if (!official && !saved) return null;
+  const pick = (field) => {
+    const own = saved && saved[field] !== undefined && saved[field] !== null ? String(saved[field]).trim() : '';
+    return own || (official && official[field]) || '';
+  };
   return {
-    ...(saved || {}), ...(official || {}),
-    city: (saved && saved.city) || (official && official.city) || '',
-    district: (official && official.district) || (saved && saved.district) || '',
-    area: (official && official.area) || (saved && saved.area) || ''
+    ...(official || {}), ...(saved || {}),
+    church_code: (saved && saved.church_code) || (official && official.church_code) || String(code),
+    church_name: pick('church_name'),
+    pastor_name: pick('pastor_name'),
+    city: pick('city'),
+    district: pick('district'),
+    area: pick('area'),
+    pastor_incompleto: false
   };
 }
 module.exports = { IGREJAS_PE, POLOS_PE, findIgreja, resolveChurch, titleCase };

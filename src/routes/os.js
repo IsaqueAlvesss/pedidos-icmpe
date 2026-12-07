@@ -102,6 +102,8 @@ async function generateUniquePublicCode(connection) {
 // contactDigits é opcional: a consulta usa só o código; responder exige o WhatsApp.
 async function loadPublicOs(rawIdentifier, contactDigits) {
   const identifier = normalizeOsIdentifier(rawIdentifier);
+  // Códigos antigos (OS-1234) eram fáceis de adivinhar: não abrem mais o acompanhamento.
+  if (!identifier || /^OS-\d{3,6}$/.test(identifier)) return null;
   const [rows] = await pool.query(
     `SELECT *
      FROM requests
@@ -257,8 +259,15 @@ router.post('/os', createOsLimiter, (req, res) => {
       const official = findIgreja(churchCode);
       const area = String(req.body.area || (official && official.area) || '').trim();
       const cleanedContact = normalizePhone(contact);
-      // Cidade saiu do formulário; preserva apenas o dado interno já conhecido, sem inferir pelo polo.
-      const cityName = (official && official.city) || '';
+      // Cidade saiu do formulário: vem do cadastro da igreja (editável no painel) ou da relação oficial.
+      let savedCity = '';
+      try {
+        const [cityRows] = await pool.query('SELECT city FROM churches WHERE church_code = ? LIMIT 1', [churchCode]);
+        savedCity = String((cityRows[0] && cityRows[0].city) || '').trim();
+      } catch (err) {
+        console.error(err);
+      }
+      const cityName = savedCity || (official && official.city) || '';
       const fillerName = String(req.body.requester_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       const churchNeeds = String(req.body.church_needs || '').trim().slice(0, 2000);
       const hasNeedsColumn = await hasColumn('requests', 'church_needs');

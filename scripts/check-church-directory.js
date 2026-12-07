@@ -48,10 +48,15 @@ async function main() {
   assert.equal(official.area, 'Capital I - PE');
   assert(official.pastor_name.endsWith('Neto'));
   const resolved = resolveChurch('150022', { church_name: 'Nome antigo', pastor_name: 'Pastor antigo', district: 'Polo antigo', area: 'Área antiga', city: 'Cidade cadastrada' });
-  assert.equal(resolved.church_name, official.church_name);
-  assert.equal(resolved.pastor_name, official.pastor_name);
-  assert.equal(resolved.district, official.district);
-  assert.equal(resolved.area, official.area);
+  // o cadastro editado no painel vale mais que a relação oficial
+  assert.equal(resolved.church_name, 'Nome antigo');
+  assert.equal(resolved.pastor_name, 'Pastor antigo');
+  assert.equal(resolved.district, 'Polo antigo');
+  assert.equal(resolved.area, 'Área antiga');
+  // campos vazios no cadastro são completados pela relação oficial
+  const filled = resolveChurch('150022', { pastor_name: '', district: null });
+  assert.equal(filled.pastor_name, official.pastor_name);
+  assert.equal(filled.district, official.district);
   assert.equal(resolved.city, 'Cidade cadastrada');
   assert.equal(resolveChurch('999999'), null);
   assert.equal(resolveChurch('999999', { church_name: 'Manual', district: 'Polo manual' }).district, 'Polo manual');
@@ -62,6 +67,8 @@ async function main() {
   assert.equal(sync.params[0].length, 111);
   assert(!/contact|is_active|requests/.test(sync.sql));
   assert(sync.sql.includes('ON DUPLICATE KEY UPDATE'));
+  // a sincronização só completa campos vazios
+  assert(sync.sql.includes("pastor_name = COALESCE(NULLIF(pastor_name, ''), VALUES(pastor_name))"));
 
   const router = require('../src/routes/os');
   const lookup = router.stack.find(l => l.route.path === '/os/igrejas/:code').route.stack.at(-1).handle;
@@ -72,8 +79,8 @@ async function main() {
   };
   savedChurch = { church_code: '150022', church_name: 'Antiga', pastor_name: 'Antigo', district: 'Antigo', area: 'Antiga' };
   await lookup({ params: { code: '150022' } }, res);
-  assert.equal(response.church.district, 'Cabo - PE');
-  assert.equal(response.church.pastor_name, official.pastor_name);
+  assert.equal(response.church.district, 'Antigo');
+  assert.equal(response.church.pastor_name, 'Antigo');
   savedChurch = null;
   await lookup({ params: { code: '150168' } }, res);
   assert.equal(response.found, true);
@@ -115,6 +122,6 @@ async function main() {
   const insert = queries.find(q => q.sql.startsWith('INSERT INTO requests'));
   assert.equal(insert.params[8], 'Cabo - PE');
   assert.equal(insert.params[9], 'Capital I - PE');
-  console.log('OK: lista de 111 igrejas/11 polos, nomes completos, prioridade da relação atualizada, busca, confirmação e criação de OS sem Cidade. Sem acesso ao banco real.');
+  console.log('OK: lista de 111 igrejas/11 polos, nomes completos, prioridade do cadastro editado no painel, busca, confirmação e criação de OS sem Cidade. Sem acesso ao banco real.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

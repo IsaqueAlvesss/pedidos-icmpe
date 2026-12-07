@@ -95,23 +95,37 @@ async function main() {
   const router = require('../src/routes/os');
   const track = router.stack.find(layer => layer.route.path === '/os/acompanhar' && layer.route.methods.post).route.stack.at(-1).handle;
   let requestQuery;
+  const code = 'OS-A1B2C3D4E5F60718';
   db.query = async (sql, params) => {
     if (sql.includes('FROM requests')) {
       requestQuery = params;
-      return [[{ id: 15, public_code: 'OS-1234', contact: '81999999999' }]];
+      return [[{ id: 15, public_code: code, contact: '81999999999' }]];
     }
     return [[]];
   };
-  for (const input of ['1234', 'os 1234', 'OS-1234']) {
+  // Códigos novos (com ou sem prefixo, maiúsculas ou minúsculas) abrem o acompanhamento.
+  for (const input of [code, code.slice(3).toLowerCase(), 'os ' + code.slice(3)]) {
     let rendered;
+    requestQuery = null;
     await track({ body: { protocol: input }, flash: () => {} }, {
       render: (view, data) => { rendered = { view, data }; },
       redirect: () => assert.fail('Consulta válida não deve redirecionar')
     });
-    assert.deepEqual(requestQuery.slice(0, 2), ['OS-1234', 'OS-1234']);
+    assert.deepEqual(requestQuery.slice(0, 2), [code, code]);
     assert.equal(rendered.view, 'public/os-track');
-    assert.equal(rendered.data.request.public_code, 'OS-1234');
+    assert.equal(rendered.data.request.public_code, code);
   }
-  console.log('OK: códigos curtos e completos, consulta pública, sessão desativada/removida, mudança de permissão e bloqueio quando o banco falha. Sem acesso ao banco real.');
+  // Códigos antigos de 4 dígitos (fáceis de adivinhar) não chegam a consultar o banco.
+  for (const input of ['1234', 'os 1234', 'OS-1234']) {
+    requestQuery = null;
+    let redirected = false;
+    await track({ body: { protocol: input }, flash: () => {} }, {
+      render: () => assert.fail('Código antigo não deve abrir o pedido'),
+      redirect: () => { redirected = true; }
+    });
+    assert.equal(requestQuery, null);
+    assert(redirected);
+  }
+  console.log('OK: códigos novos aceitos, códigos antigos recusados, consulta pública, sessão desativada/removida, mudança de permissão e bloqueio quando o banco falha. Sem acesso ao banco real.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
