@@ -1014,10 +1014,10 @@ body.tv { margin: 0; min-height: 100vh; background: var(--ink); color: #fff; fon
 .mo-legend b { color: #0E1630; margin-left: 4px; }
 .mo-in { background: #2147C6; }
 .mo-dec { background: #B9C1D6; }
-.mo-chart { display: flex; align-items: stretch; gap: 6px; height: 220px; padding: 22px 0 0; margin-top: 6px; overflow-x: auto; }
+.mo-chart { display: flex; align-items: flex-start; gap: 6px; padding: 22px 0 4px; margin-top: 6px; overflow-x: auto; }
 .mo-col { flex: 1 0 34px; display: flex; flex-direction: column; min-width: 34px; }
-.mo-bars { flex: 1; border-bottom: 1px solid #D5DBE8; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.mo-bars { height: 170px; border-bottom: 1px solid #D5DBE8; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
 .mo-bars span { position: relative; width: 40%; max-width: 18px; border-radius: 4px 4px 0 0; }
 .mo-bars em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-style: normal; font-size: .68rem; font-weight: 700; color: #2A3350; }
 .mo-col small { display: block; text-align: center; font-size: .72rem; color: #8A93AB; padding: 6px 0 0; line-height: 1.2; }
-@media (max-width: 760px) { .mo-chart { height: 180px; } .mo-bars em { font-size: .6rem; } }
+@media (max-width: 760px) { .mo-bars { height: 130px; } .mo-col:nth-last-child(n+7) { display: none; } .mo-col { min-width: 0; flex: 1 1 0; } .mo-chart { overflow-x: visible; } .mo-bars em { font-size: .6rem; } #por-mes .rg-head, #polos .rg-head { flex-direction: column; gap: 10px; } }

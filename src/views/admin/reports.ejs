@@ -210,7 +210,7 @@
   const csvBase = query.filter(function(p) { return p.indexOf('agrupar=') !== 0 && p.indexOf('resumo=') !== 0; });
   const csvResumo = '/admin/reports/csv?' + csvBase.concat('resumo=' + (groupBy === 'area' ? 'area' : 'polo')).join('&');
 %>
-<section class="rg-card mt-4 mo-card" id="por-mes">
+<section class="rg-card mt-4" id="por-mes">
   <header class="rg-head">
     <div>
       <h2>Pedidos por mês</h2>
