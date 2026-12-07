@@ -55,7 +55,7 @@
         <div class="pt-field pt-field-code">
           <label for="church_code">Código da igreja</label>
           <div class="pt-inline">
-            <input type="text" id="church_code" name="church_code" inputmode="numeric" value="<%= form.church_code || '' %>" placeholder="Ex.: 150071" autocomplete="off" required>
+            <input type="text" id="church_code" name="church_code" inputmode="numeric" value="<%= form.church_code || '' %>" placeholder="Ex.: 150018" autocomplete="off" required>
             <button class="pt-btn-ghost" type="button" data-church-lookup>Buscar</button>
           </div>
           <small data-church-result>Digite os 6 números do código: vamos buscar a igreja, o polo, a área e o pastor para você confirmar.</small>
@@ -65,7 +65,7 @@
         <div class="pt-row">
           <div class="pt-field">
             <label for="church_name">Nome da igreja</label>
-            <input type="text" id="church_name" name="church_name" value="<%= form.church_name || '' %>" placeholder="Ex.: ICM Caruaru - Centro" required>
+            <input type="text" id="church_name" name="church_name" value="<%= form.church_name || '' %>" placeholder="Ex.: ICM Boa Viagem" required>
           </div>
           <div class="pt-field">
             <label for="district">Polo</label>
@@ -79,26 +79,26 @@
           <input type="text" id="area" name="area" value="<%= form.area || '' %>" placeholder="Preenchida ao confirmar a igreja">
         </div>
 
-        <div class="pt-row">
-          <div class="pt-field">
-            <label for="pastor_name">Pastor responsável</label>
-            <input type="text" id="pastor_name" name="pastor_name" value="<%= form.pastor_name || '' %>" autocomplete="name" required>
-          </div>
-          <div class="pt-field">
-            <label for="contact">WhatsApp</label>
-            <input type="tel" id="contact" name="contact" value="<%= form.contact || '' %>" placeholder="(81) 9 0000-0000" autocomplete="tel" required>
-            <small>A equipe pode chamar neste número se precisar de mais informações.</small>
-          </div>
+        <div class="pt-field">
+          <label for="pastor_name">Pastor responsável</label>
+          <input type="text" id="pastor_name" name="pastor_name" value="<%= form.pastor_name || '' %>" autocomplete="off" required>
         </div>
 
         <label class="pt-church-confirm">
           <input type="checkbox" id="church_confirmed" name="church_confirmed" <%= form.church_confirmed === 'on' ? 'checked' : '' %> required>
           <span>Confirmo o código, a igreja, o polo, a área e o pastor informados acima.</span>
         </label>
-        <div class="pt-field">
-          <label for="requester_name">Seu nome (quem está preenchendo)</label>
-          <input type="text" id="requester_name" name="requester_name" value="<%= form.requester_name || '' %>" placeholder="Ex.: Irmão Carlos, sonoplasta" autocomplete="name" maxlength="120" required>
-          <small>Pode ser o próprio pastor ou quem cuida do som da igreja.</small>
+        <div class="pt-row">
+          <div class="pt-field">
+            <label for="requester_name">Seu nome (quem está preenchendo)</label>
+            <input type="text" id="requester_name" name="requester_name" value="<%= form.requester_name || '' %>" placeholder="Ex.: Isaque" autocomplete="name" maxlength="120" required>
+            <small>Pode ser o próprio pastor ou quem cuida do som da igreja.</small>
+          </div>
+          <div class="pt-field">
+            <label for="contact">Seu WhatsApp</label>
+            <input type="tel" id="contact" name="contact" value="<%= form.contact || '' %>" placeholder="(81) 9 0000-0000" autocomplete="tel" required>
+            <small>Número de quem está preenchendo. A equipe chama aqui se precisar de mais informações.</small>
+          </div>
         </div>
       </fieldset>
 

@@ -38,7 +38,8 @@
     { key: 'CONCLUIDA', label: 'Concluída' }
   ];
   const queuedNotes = notifications.filter(function(n) { return n.status === 'queued'; });
-  const pastorWa = whatsappUrl(request.contact, `A Paz do Senhor, pastor! Sou da equipe técnica de sonorização da ICM Pernambuco e falo sobre o pedido ${code} (${request.church_name || ''}).`);
+  const requesterFirst = String(request.requester_name || '').trim().split(/\s+/)[0] || '';
+  const pastorWa = whatsappUrl(request.contact, `A Paz do Senhor${requesterFirst ? ', ' + requesterFirst : ''}! Sou da equipe técnica de sonorização da ICM Pernambuco e falo sobre o pedido ${code} (${request.church_name || ''}).`);
   // Respostas prontas: editáveis pela equipe em /admin/respostas
   const rt = (typeof replyTemplates !== 'undefined' && replyTemplates) || { adjust: [], opinion: [], reject: [] };
   const adjustChips = rt.adjust;
@@ -88,7 +89,7 @@
         <% if (isRejected) { %><li class="is-rejected">Indeferida</li><% } %>
       </ol>
       <div class="tri-tools">
-        <% if (pastorWa) { %><a class="btn btn-light btn-sm" href="<%= pastorWa %>" target="_blank" rel="noopener">WhatsApp do pastor</a><% } %>
+        <% if (pastorWa) { %><a class="btn btn-light btn-sm" href="<%= pastorWa %>" target="_blank" rel="noopener">WhatsApp do contato</a><% } %>
         <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/pdf">Baixar PDF</a>
         <button class="btn btn-light btn-sm" type="button" data-copy-target="#combens-summary" data-copy-done="Resumo copiado!">Copiar resumo para o COMBENS</button>
       </div>
