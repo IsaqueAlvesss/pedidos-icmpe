@@ -969,3 +969,16 @@ body.tv { margin: 0; min-height: 100vh; background: var(--ink); color: #fff; fon
 .rt-icon { border: 1px solid var(--line); background: #fff; color: var(--muted); width: 30px; height: 30px; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .rt-icon:hover { color: var(--brand); border-color: var(--brand); }
 @media (max-width: 720px) { .rt-form { grid-template-columns: 1fr; } .rt-list li { grid-template-columns: 1fr; } }
+
+/* Inventário: o que o pastor informou no pedido */
+.eq-reported { background: var(--brand-50); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; }
+.eq-reported-title { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); margin-bottom: 6px; }
+.eq-reported ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.eq-reported li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.eq-reported-main { color: var(--text); font-size: .9rem; }
+.eq-reported-main b { color: var(--ink); }
+.eq-reported-main small { display: block; color: var(--muted); font-weight: 600; }
+.eq-reported-main small a { color: var(--brand); }
+.eq-reported .btn { border-radius: 10px; font-weight: 700; white-space: nowrap; }
+.eq-reported-ok { font-size: .74rem; font-weight: 800; color: var(--green); background: #E6F6EF; padding: 3px 9px; border-radius: 999px; }
+@media (max-width: 640px) { .eq-reported li { grid-template-columns: 1fr; } .eq-reported .btn { justify-self: start; } }

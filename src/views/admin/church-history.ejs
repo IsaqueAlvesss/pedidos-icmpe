@@ -26,17 +26,6 @@
 </div>
 
 <section class="bk-card mt-mb" id="equipamentos">
-  <header class="bk-card-head"><h2>Equipamentos informados nas OS</h2></header>
-  <div class="ui-card-body">
-    <p class="form-text">Última informação registrada em cada categoria. Consulte a OS de origem para conferir os detalhes.</p>
-    <div class="ops-equipment">
-    <% [['equipment_console','Mesa de som'],['equipment_speakers','Caixas de som'],['equipment_microphones','Microfones']].forEach(function([field,label]) { const source = requests.find(r => String(r[field] || '').trim()); %>
-      <article><h3><%= label %></h3><p><%= source ? source[field] : 'Ainda não informado.' %></p><% if (source) { %><a href="/admin/requests/<%= source.id %>"><%= source.public_code || source.protocol %> · <%= formatDate(source.created_at) %></a><% } %></article>
-    <% }) %>
-    </div>
-  </div>
-</section>
-<section class="bk-card mt-mb" id="equipamentos">
   <header class="bk-card-head mt-head">
     <h2>Equipamentos da igreja</h2>
     <% if (equipOn && !showEquipForm) { %><a class="btn btn-sm btn-primary" href="?equip=novo#equipamentos">+ Adicionar</a><% } %>
@@ -51,7 +40,31 @@
       </div>
     <% } %>
 
-    <% if (showEquipForm) { const e = editingEquip || {}; %>
+    <% const reported = [['equipment_console', 'Mesa de som', 'Mesa de som'], ['equipment_speakers', 'Caixas de som', 'Caixa de som'], ['equipment_microphones', 'Microfones', 'Microfone']]
+         .map(function(x) { const src = requests.find(function(r) { return String(r[x[0]] || '').trim(); }); return src ? { label: x[1], category: x[2], text: String(src[x[0]]).trim(), src: src, inInventory: equipment.some(function(e) { return e.category === x[2]; }) } : null; })
+         .filter(Boolean); %>
+    <% if (reported.length && !showEquipForm) { %>
+      <div class="eq-reported">
+        <span class="eq-reported-title">O que o pastor informou no pedido</span>
+        <ul>
+          <% reported.forEach(function(r) { %>
+            <li>
+              <span class="eq-reported-main">
+                <b><%= r.label %>:</b> <%= r.text %>
+                <small>informado em <a href="/admin/requests/<%= r.src.id %>"><%= r.src.public_code || r.src.protocol %></a> · <%= formatDate(r.src.created_at) %></small>
+              </span>
+              <% if (r.inInventory) { %>
+                <span class="eq-reported-ok">já no inventário</span>
+              <% } else { %>
+                <a class="btn btn-sm btn-light" href="?equip=novo&cat=<%= encodeURIComponent(r.category) %>&desc=<%= encodeURIComponent(r.text.slice(0, 150)) %>#equipamentos">+ Adicionar ao inventário</a>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      </div>
+    <% } %>
+
+    <% if (showEquipForm) { const e = editingEquip || equipPrefill || {}; %>
       <form method="post" action="/admin/churches/<%= encodeURIComponent(church.church_code) %>/equipment" class="mt-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% if (e.id) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>

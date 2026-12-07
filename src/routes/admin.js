@@ -1119,6 +1119,7 @@ router.get('/admin/churches/:code/history', requireReviewer, async (req, res) =>
       title: church.church_name, church, requests, stats, formatDate,
       maintOn, maintenance, repeated, maintCost, fromRequest, showMaintForm: Boolean(fromRequest) || req.query.manutencao === '1',
       equipOn, equipment, equipAttention, editingEquip, showEquipForm: Boolean(editingEquip) || req.query.equip === 'novo',
+      equipPrefill: req.query.equip === 'novo' && (req.query.cat || req.query.desc) ? { category: EQUIP_CATEGORIES.includes(req.query.cat) ? req.query.cat : undefined, description: String(req.query.desc || '').slice(0, 150) } : null,
       EQUIP_CATEGORIES, EQUIP_CONDITIONS, EQUIP_OLD_YEARS
     });
   } catch (err) {
