@@ -1,0 +1,10 @@
+<%# Progresso do envio em partes (pedido novo e resposta no acompanhamento). O main.js preenche e mostra. %>
+<div class="pt-sending" data-send-panel hidden>
+  <div class="pt-sending-head">
+    <strong data-send-title aria-live="polite">Preparando o envio…</strong>
+    <span data-send-percent>0%</span>
+  </div>
+  <div class="pt-sending-track" data-send-track role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-send-bar></span></div>
+  <p><span data-send-size></span> <span data-send-detail>Não feche esta página. Se a internet cair, o envio continua de onde parou.</span></p>
+</div>
+<div class="pt-send-error" data-send-error role="alert" hidden></div>

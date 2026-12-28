@@ -54,12 +54,40 @@ async function main() {
     await rejects(chunks.claimUploads([id], dest), 'uploads_missing');
     await rejects(chunks.claimUploads(Array.from({ length: 13 }, (_, i) => String(i).padStart(32, 'a')), dest), 'too_many');
 
+    // resposta no acompanhamento: fotos ou PDF de até 10MB, no máximo 5, e só envios do tipo da resposta
+    const replyOptions = { maxFiles: 5, tooMany: 'Envie no máximo 5 arquivos.', fields: ['complementos'] };
+    await rejects(chunks.startUpload({ field: 'complementos', name: 'a.gif', type: 'image/gif', size: 10 }), 'bad_type');
+    await rejects(chunks.startUpload({ field: 'complementos', name: 'a.pdf', type: 'application/pdf', size: 11 * 1024 * 1024 }), 'too_large');
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300, 32)]);
+    const doc = await chunks.startUpload({ field: 'complementos', name: 'manual.pdf', type: 'application/pdf', size: pdf.length });
+    await chunks.appendChunk(doc.id, 0, pdf);
+    const formPhoto = await chunks.startUpload({ field: 'fotos', name: 'b.jpg', type: 'image/jpeg', size: jpeg.length });
+    await chunks.appendChunk(formPhoto.id, 0, jpeg);
+    await rejects(chunks.claimUploads([doc.id, formPhoto.id], dest, replyOptions), 'bad_field');
+    await assert.rejects(chunks.claimUploads(Array.from({ length: 6 }, (_, i) => String(i).padStart(32, 'b')), dest, replyOptions), (err) => {
+      assert.equal(err.code, 'too_many');
+      assert.equal(err.message, 'Envie no máximo 5 arquivos.');
+      return true;
+    });
+    const [pdfFile] = await chunks.claimUploads([doc.id], dest, replyOptions);
+    assert.equal(pdfFile.fieldname, 'complementos');
+    assert.equal(pdfFile.mimetype, 'application/pdf');
+    assert.match(pdfFile.filename, /^[a-f0-9]{32}\.pdf$/);
+    // arquivo danificado: o aviso diz qual é
+    const broken = await chunks.startUpload({ field: 'complementos', name: 'conta.pdf', type: 'application/pdf', size: 64 });
+    await chunks.appendChunk(broken.id, 0, Buffer.alloc(64, 1));
+    await assert.rejects(chunks.claimUploads([broken.id], dest, replyOptions), (err) => {
+      assert.equal(err.code, 'bad_file');
+      assert.match(err.message, /conta\.pdf/);
+      return true;
+    });
+
     // envios parados há mais de 24 h são apagados
     const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
     for (const name of await fs.readdir(process.env.UPLOAD_TEMP_DIR)) await fs.utimes(path.join(process.env.UPLOAD_TEMP_DIR, name), old, old);
     assert(await chunks.cleanupExpired() >= 2);
     assert.deepEqual(await fs.readdir(process.env.UPLOAD_TEMP_DIR), []);
-    console.log('OK: envio em partes valida tipo/tamanho, retoma parte repetida, recusa incompleto e conteúdo falso, move uma vez só e limpa envios parados. Sem banco.');
+    console.log('OK: envio em partes valida tipo/tamanho, retoma parte repetida, recusa incompleto e conteúdo falso, move uma vez só, aceita foto ou PDF na resposta (até 5) e limpa envios parados. Sem banco.');
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

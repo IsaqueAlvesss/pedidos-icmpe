@@ -41,6 +41,9 @@
         <% if (statusInfo(request.status).pastor) { %>
           <p class="pt-result-msg"><%= statusInfo(request.status).pastor %></p>
         <% } %>
+        <% if (typeof replySent !== 'undefined' && replySent) { %>
+          <div class="pt-result-note is-green" role="status"><strong>Resposta enviada</strong>A equipe técnica recebeu sua resposta e vai continuar a análise do pedido.</div>
+        <% } %>
 
         <% if (!rejected) { %>
           <div class="pt-progress" style="--p: <%= progress %>%" role="img" aria-label="Etapa <%= stepIdx + 1 %> de <%= steps.length %>">
@@ -68,7 +71,7 @@
 
           <% if (request.status === 'NECESSITA_AJUSTES') { %>
             <div class="pt-result-note"><strong>O que a equipe precisa</strong><%= request.adjustment_request || 'Responda abaixo.' %></div>
-            <form class="os-response-form" action="/os/acompanhar/responder" method="post" enctype="multipart/form-data">
+            <form class="os-response-form" action="/os/acompanhar/responder" method="post" enctype="multipart/form-data" data-reply-form>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="protocol" value="<%= request.public_code || request.protocol %>">
               <div class="os-field">
@@ -78,14 +81,15 @@
               <div class="os-field">
                 <label for="r-files">Fotos ou arquivos</label>
                 <input id="r-files" type="file" name="complementos" class="form-control" accept=".pdf,.jpg,.jpeg,.png,image/jpeg,image/png,application/pdf" multiple>
-                <small class="os-inline-help">Até 5 arquivos.</small>
+                <small class="os-inline-help">Até 5 arquivos: fotos (JPG ou PNG) ou PDF, de até 10MB cada.</small>
               </div>
               <div class="os-field">
                 <label for="r-contact">WhatsApp informado no pedido</label>
                 <input id="r-contact" type="tel" name="contact" class="form-control" placeholder="(81) 9 0000-0000" autocomplete="tel" required>
                 <small class="os-inline-help">Para confirmar que é você quem está respondendo.</small>
               </div>
-              <button class="btn btn-primary" type="submit">Enviar resposta</button>
+              <button class="btn btn-primary" type="submit" data-send-button>Enviar resposta</button>
+              <%- include('../partials/send-panel') %>
             </form>
           <% } %>
 

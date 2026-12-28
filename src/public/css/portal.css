@@ -333,6 +333,8 @@ body.ui-public > div > div > main > .alert {
 .pt-result-note strong { display: block; margin-bottom: 4px; color: #8A5800; }
 .pt-result-note.is-red { background: #FCEBEB; color: #7A1C1C; border-left-color: #D93A3A; }
 .pt-result-note.is-red strong { color: #B32626; }
+.pt-result-note.is-green { background: #E7F6EF; color: #0E5C40; border-left-color: #0F9D6B; }
+.pt-result-note.is-green strong { color: #0B7A52; }
 .pt-result .os-response-form { margin-top: 16px; }
 @media (max-width: 560px) {
   .pt-result { padding: 22px 18px 20px; }

@@ -1020,13 +1020,35 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
 });
 
-// ---- Envio do pedido em partes ----
+// ---- Envio em partes (pedido novo e resposta no acompanhamento) ----
 // Cada parte é uma requisição curta, então a internet fraca não derruba o envio: se cair, ele tenta de novo
 // e continua de onde parou. Se não der, nada do que foi preenchido se perde.
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.querySelector('form[data-os-form]');
-  if (!form) return;
-  const button = form.querySelector('[data-submit-os]');
+const ptWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function ptRandomId() {
+  const bytes = new Uint8Array(16);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// O mesmo código de envio vale até o pedido ser recebido, mesmo se a página for fechada e aberta de novo.
+function ptStoredId(key) {
+  let id = '';
+  try { id = window.localStorage.getItem(key) || ''; } catch (err) { id = ''; }
+  if (!/^[a-f0-9]{32}$/.test(id)) {
+    id = ptRandomId();
+    try { window.localStorage.setItem(key, id); } catch (err) { /* sem acesso */ }
+  }
+  return id;
+}
+
+// config: button, collect() → [{ field, file }], buildData(ids, itens) → FormData, onSuccess(resposta do servidor)
+// e os textos netError, pausedDetail, finalizing, done e serverError(status).
+// Opcionais: prepare(), validate() → { message, code } ou null, titleFor(item, n, total)
+// e fieldByCode (código do erro → id do campo que recebe o aviso).
+function ptCreateSender(form, config) {
+  const button = config.button;
   const supported = !!(window.FormData && FormData.prototype.delete && window.XMLHttpRequest && window.Promise && window.WeakMap && window.Blob && Blob.prototype.slice);
   if (!supported) {
     form.addEventListener('submit', () => { if (button) { button.disabled = true; button.textContent = 'Enviando… não feche a página'; } });
@@ -1043,17 +1065,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const detailEl = form.querySelector('[data-send-detail]');
   const errorEl = form.querySelector('[data-send-error]');
   const DETAIL = 'Não feche esta página. Se a internet cair, o envio continua de onde parou.';
-  const NET_ERROR = 'A internet caiu durante o envio. O que você preencheu, as fotos e o vídeo continuam salvos neste aparelho. Quando a conexão melhorar, toque em "Tentar enviar de novo": o envio continua de onde parou.';
+  const NET_ERROR = config.netError;
   const CHUNK_MAX = 1024 * 1024;
   const CHUNK_MIN = 128 * 1024;
-  const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
+  const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
   let uploaded = new WeakMap(); // arquivo -> { id, received, done }: na nova tentativa, só manda o que falta
   let chunkSize = 512 * 1024;
   let token = '';
   let sending = false;
   let wakeLock = null;
 
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   // Espera o tempo pedido, ou menos se a internet voltar antes.
   const pause = (ms) => new Promise((resolve) => {
     const done = () => { clearTimeout(timer); window.removeEventListener('online', done); resolve(); };
@@ -1191,47 +1212,23 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const typeOf = (file) => file.type || TYPES[String(file.name || '').split('.').pop().toLowerCase()] || '';
-  const collect = () => {
-    const items = [];
-    const add = (field, file) => { if (file) items.push({ field, file, name: file.name, type: typeOf(file) }); };
-    form.querySelectorAll('.pt-shot input[type="file"]').forEach((input) => add('fotos', input.files && input.files[0]));
-    const extra = form.querySelector('#extra-photos');
-    if (extra) Array.from(extra.files || []).forEach((file) => add('fotos', file));
-    const videoInput = form.querySelector('#video-file');
-    const video = videoInput && videoInput.files && videoInput.files[0];
-    add('video', video);
-    if (video && ptVideoCover && ptVideoCover.source === video) add('capa', ptVideoCover.file);
-    return items;
-  };
 
   const showProgress = (done, total) => {
-    const pct = total ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : 0;
+    // Resposta só com texto: não há arquivo para medir, e a barra fica cheia enquanto o envio é registrado.
+    const pct = total ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : 100;
     if (bar) bar.style.width = pct + '%';
     if (track) track.setAttribute('aria-valuenow', String(pct));
     if (percentEl) percentEl.textContent = pct + '%';
-    if (sizeEl) sizeEl.textContent = `${mb(done)} de ${mb(total)} MB`;
+    if (sizeEl) sizeEl.textContent = total ? `${mb(done)} de ${mb(total)} MB` : '';
     if (button) button.textContent = 'Enviando… ' + pct + '%';
   };
 
-  const submissionId = () => {
-    let id = '';
-    try { id = window.localStorage.getItem(PT_SEND_KEY) || ''; } catch (err) { id = ''; }
-    if (!/^[a-f0-9]{32}$/.test(id)) {
-      const bytes = new Uint8Array(16);
-      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
-      else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-      id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-      try { window.localStorage.setItem(PT_SEND_KEY, id); } catch (err) { /* sem acesso */ }
-    }
-    return id;
-  };
-
-  // Registra o pedido. Repetir é seguro: o servidor reconhece o mesmo envio e não cria outro pedido.
+  // Registra o envio. Repetir é seguro: o servidor reconhece o mesmo envio e não grava de novo.
   const finalize = async (data) => {
     for (let attempt = 1; ; attempt += 1) {
       let res;
       try {
-        res = await request('POST', form.getAttribute('action') || '/os', { body: data, timeout: 180000 });
+        res = await request('POST', form.getAttribute('action'), { body: data, timeout: 180000 });
       } catch (err) {
         if (attempt >= 4) throw userError(NET_ERROR, 'network');
         setDetail('A internet oscilou. Tentando de novo…');
@@ -1256,30 +1253,34 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Erros que apontam um campo: o aviso aparece no próprio campo, que fica marcado até ser corrigido.
-  const FIELD_BY_CODE = { contact: 'contact', church: 'church_code' };
+  const markField = (message, code) => {
+    const id = config.fieldByCode && config.fieldByCode[code];
+    const field = id ? document.getElementById(id) : null;
+    if (!field || typeof field.setCustomValidity !== 'function') return false;
+    field.setCustomValidity(message);
+    const clear = () => {
+      field.setCustomValidity('');
+      field.removeEventListener('input', clear);
+      field.removeEventListener('change', clear);
+    };
+    field.addEventListener('input', clear);
+    field.addEventListener('change', clear);
+    field.reportValidity();
+    return true;
+  };
+  const scrollToNotice = () => {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const target = errorEl || panel;
+    if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  };
   const showError = (message, code) => {
     if (errorEl) { errorEl.textContent = message; errorEl.hidden = false; }
     if (panel) panel.classList.add('is-paused');
     setTitle('Envio pausado');
-    setDetail('Nada se perdeu: o que você preencheu continua salvo neste aparelho.');
+    setDetail(config.pausedDetail);
     if (button) { button.disabled = false; button.textContent = 'Tentar enviar de novo'; }
     form.removeAttribute('aria-busy');
-    const field = FIELD_BY_CODE[code] ? document.getElementById(FIELD_BY_CODE[code]) : null;
-    if (field && typeof field.setCustomValidity === 'function') {
-      field.setCustomValidity(message);
-      const clear = () => {
-        field.setCustomValidity('');
-        field.removeEventListener('input', clear);
-        field.removeEventListener('change', clear);
-      };
-      field.addEventListener('input', clear);
-      field.addEventListener('change', clear);
-      field.reportValidity();
-      return;
-    }
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const target = errorEl || panel;
-    if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    if (!markField(message, code)) scrollToNotice();
   };
 
   const send = async () => {
@@ -1293,19 +1294,22 @@ document.addEventListener('DOMContentLoaded', () => {
     setDetail(DETAIL);
     keepAwake();
     try {
-      while (typeof pendingPhotos === 'number' && pendingPhotos > 0) await wait(200);
-      if (ptVideoCoverPending) await Promise.race([ptVideoCoverPending, wait(4000)]);
+      if (config.prepare) await config.prepare();
       await refreshToken();
       for (let round = 1; ; round += 1) {
-        const items = collect();
+        const items = (await config.collect()).map((item) => ({ field: item.field, file: item.file, name: item.file.name, type: typeOf(item.file) }));
         const total = items.reduce((sum, item) => sum + item.file.size, 0);
         const progress = items.map(() => 0);
-        const photoCount = items.filter((item) => item.field === 'fotos').length;
+        const counts = {};
+        items.forEach((item) => { counts[item.field] = (counts[item.field] || 0) + 1; });
+        const seen = {};
         const ids = [];
-        let photoNumber = 0;
+        showProgress(0, total);
         for (let i = 0; i < items.length; i += 1) {
-          if (items[i].field === 'fotos') { photoNumber += 1; setTitle(`Enviando as fotos (${photoNumber} de ${photoCount})…`); }
-          if (items[i].field === 'video') setTitle('Enviando o vídeo…');
+          const field = items[i].field;
+          seen[field] = (seen[field] || 0) + 1;
+          const title = config.titleFor ? config.titleFor(items[i], seen[field], counts[field]) : '';
+          if (title) setTitle(title);
           ids.push(await uploadFile(items[i], (bytes) => {
             progress[i] = bytes;
             showProgress(progress.reduce((a, b) => a + b, 0), total);
@@ -1313,27 +1317,20 @@ document.addEventListener('DOMContentLoaded', () => {
           progress[i] = items[i].file.size;
         }
         showProgress(total, total);
-        setTitle('Registrando o pedido…');
-        const data = new FormData(form);
-        data.delete('fotos');
-        data.delete('video');
+        setTitle(config.finalizing);
+        const data = config.buildData(ids, items);
         data.set('_csrf', token);
-        data.set('submission_id', submissionId());
-        ids.forEach((id) => data.append('upload_ids', id));
-        const sentVideo = items.find((item) => item.field === 'video');
-        if (sentVideo && ptVideoCover && ptVideoCover.source === sentVideo.file && ptVideoCover.duration) data.set('video_duration', String(Math.round(ptVideoCover.duration)));
         const res = await finalize(data);
         if (res.status === 200 && res.data && res.data.ok) {
           sending = false;
-          setTitle('Pedido recebido! Abrindo o código de acompanhamento…');
-          await Promise.race([ptClearDraft(), wait(1500)]);
-          window.location.assign(res.data.redirect || '/os/enviada');
+          setTitle(config.done);
+          await config.onSuccess(res.data);
           return;
         }
         const info = res.data || {};
         // Os arquivos expiraram no servidor: manda tudo de novo uma vez, sem a pessoa precisar fazer nada.
         if (info.code === 'uploads_missing' && round < 2) { uploaded = new WeakMap(); continue; }
-        throw userError(info.error || `O servidor não conseguiu registrar o pedido (erro ${res.status}). O que você preencheu continua salvo. Tente de novo em alguns minutos.`, info.code);
+        throw userError(info.error || config.serverError(res.status), info.code);
       }
     } catch (err) {
       if (!err.userMessage) console.error(err);
@@ -1347,7 +1344,116 @@ document.addEventListener('DOMContentLoaded', () => {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (sending) return;
+    const problem = config.validate ? config.validate() : null;
+    if (problem) {
+      if (errorEl) errorEl.hidden = true;
+      if (!markField(problem.message, problem.code) && errorEl) {
+        errorEl.textContent = problem.message;
+        errorEl.hidden = false;
+        scrollToNotice();
+      }
+      return;
+    }
     send();
+  });
+}
+
+// Formulário do pedido: fotos, vídeo e capa do vídeo.
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('form[data-os-form]');
+  if (!form) return;
+  ptCreateSender(form, {
+    button: form.querySelector('[data-submit-os]'),
+    netError: 'A internet caiu durante o envio. O que você preencheu, as fotos e o vídeo continuam salvos neste aparelho. Quando a conexão melhorar, toque em "Tentar enviar de novo": o envio continua de onde parou.',
+    pausedDetail: 'Nada se perdeu: o que você preencheu continua salvo neste aparelho.',
+    finalizing: 'Registrando o pedido…',
+    done: 'Pedido recebido! Abrindo o código de acompanhamento…',
+    serverError: (status) => `O servidor não conseguiu registrar o pedido (erro ${status}). O que você preencheu continua salvo. Tente de novo em alguns minutos.`,
+    fieldByCode: { contact: 'contact', church: 'church_code' },
+    prepare: async () => {
+      while (typeof pendingPhotos === 'number' && pendingPhotos > 0) await ptWait(200);
+      if (ptVideoCoverPending) await Promise.race([ptVideoCoverPending, ptWait(4000)]);
+    },
+    collect: () => {
+      const items = [];
+      const add = (field, file) => { if (file) items.push({ field, file }); };
+      form.querySelectorAll('.pt-shot input[type="file"]').forEach((input) => add('fotos', input.files && input.files[0]));
+      const extra = form.querySelector('#extra-photos');
+      if (extra) Array.from(extra.files || []).forEach((file) => add('fotos', file));
+      const videoInput = form.querySelector('#video-file');
+      const video = videoInput && videoInput.files && videoInput.files[0];
+      add('video', video);
+      if (video && ptVideoCover && ptVideoCover.source === video) add('capa', ptVideoCover.file);
+      return items;
+    },
+    titleFor: (item, n, total) => {
+      if (item.field === 'fotos') return `Enviando as fotos (${n} de ${total})…`;
+      if (item.field === 'video') return 'Enviando o vídeo…';
+      return '';
+    },
+    buildData: (ids, items) => {
+      const data = new FormData(form);
+      data.delete('fotos');
+      data.delete('video');
+      data.set('submission_id', ptStoredId(PT_SEND_KEY));
+      ids.forEach((id) => data.append('upload_ids', id));
+      const sentVideo = items.find((item) => item.field === 'video');
+      if (sentVideo && ptVideoCover && ptVideoCover.source === sentVideo.file && ptVideoCover.duration) data.set('video_duration', String(Math.round(ptVideoCover.duration)));
+      return data;
+    },
+    onSuccess: async (data) => {
+      await Promise.race([ptClearDraft(), ptWait(1500)]);
+      window.location.assign(data.redirect || '/os/enviada');
+    }
+  });
+});
+
+// Resposta do pastor no acompanhamento: texto e até 5 fotos ou PDFs, com as fotos reduzidas antes de subir.
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('form[data-reply-form]');
+  if (!form) return;
+  const MAX_FILES = 5;
+  const MAX_BYTES = 10 * 1024 * 1024;
+  const input = form.querySelector('input[type="file"][name="complementos"]');
+  const message = form.querySelector('textarea[name="message"]');
+  const chosen = () => (input ? Array.from(input.files || []) : []);
+  // Cada foto é reduzida uma vez só: na nova tentativa, o arquivo é o mesmo e o envio continua de onde parou.
+  const reduced = new WeakMap();
+  const prepared = (file) => {
+    if (!reduced.has(file)) reduced.set(file, compressPhoto(file));
+    return reduced.get(file);
+  };
+  const replyId = ptRandomId();
+  ptCreateSender(form, {
+    button: form.querySelector('[data-send-button]'),
+    netError: 'A internet caiu durante o envio. Sua resposta e os arquivos continuam nesta página. Quando a conexão melhorar, toque em "Tentar enviar de novo": o envio continua de onde parou.',
+    pausedDetail: 'Nada se perdeu: sua resposta e os arquivos continuam nesta página.',
+    finalizing: 'Registrando a resposta…',
+    done: 'Resposta enviada! Atualizando o pedido…',
+    serverError: (status) => `O servidor não conseguiu registrar a resposta (erro ${status}). Tente de novo em alguns minutos.`,
+    fieldByCode: { contact: 'r-contact', required: 'r-message', files: 'r-files' },
+    validate: () => {
+      const files = chosen();
+      if (files.length > MAX_FILES) return { message: `Escolha no máximo ${MAX_FILES} arquivos.`, code: 'files' };
+      const big = files.find((file) => !/^image\//.test(file.type) && file.size > MAX_BYTES);
+      if (big) return { message: `O arquivo "${big.name}" passa de 10MB. Escolha um arquivo menor.`, code: 'files' };
+      if (!files.length && !(message && message.value.trim())) return { message: 'Escreva uma resposta ou escolha fotos ou arquivos para enviar.', code: 'required' };
+      return null;
+    },
+    collect: async () => {
+      const files = await Promise.all(chosen().map(prepared));
+      return files.map((file) => ({ field: 'complementos', file }));
+    },
+    titleFor: (item, n, total) => (total > 1 ? `Enviando os arquivos (${n} de ${total})…` : 'Enviando o arquivo…'),
+    buildData: (ids) => {
+      const data = new FormData(form);
+      data.delete('complementos');
+      data.set('submission_id', replyId);
+      ids.forEach((id) => data.append('upload_ids', id));
+      return data;
+    },
+    onSuccess: (data) => { window.location.assign(data.redirect || '/os/acompanhar/respondido'); }
   });
 });
 

@@ -1,4 +1,4 @@
-// Envio em partes do formulário público.
+// Envio em partes do portal público: pedido novo e resposta do pastor no acompanhamento.
 // Cada parte é uma requisição curta (até 1 MB): o envio não esbarra no limite de 60 s do proxy
 // e, se a internet cair, continua de onde parou. Os arquivos ficam numa pasta temporária até
 // o pedido ser gravado; o que não for usado em 24 h é apagado.
@@ -34,6 +34,13 @@ const RULES = {
     types: { 'image/jpeg': '.jpg' },
     typeError: 'Capa do vídeo inválida.',
     sizeError: 'Capa do vídeo grande demais.'
+  },
+  // Resposta do pastor na página de acompanhamento: fotos novas ou documentos em PDF.
+  complementos: {
+    max: IMAGE_MAX_BYTES || 10 * 1024 * 1024,
+    types: { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf' },
+    typeError: 'Envie fotos JPG ou PNG, ou arquivos PDF.',
+    sizeError: 'Cada arquivo pode ter no máximo 10MB.'
   }
 };
 
@@ -164,20 +171,25 @@ async function readHead(filePath) {
 }
 
 // Confere os envios completos e move para a pasta definitiva, no mesmo formato do multer.
-async function claimUploads(ids, destDir) {
+// options.maxFiles e options.tooMany ajustam o limite; options.fields restringe os tipos de envio aceitos.
+async function claimUploads(ids, destDir, options = {}) {
   const list = [...new Set([].concat(ids || []).map(String))];
   if (!list.length) return [];
-  if (list.length > MAX_FILES) throw new UploadError(400, 'Envie de 3 a 10 fotos e, se quiser, 1 vídeo.', 'too_many');
+  if (list.length > (options.maxFiles || MAX_FILES)) {
+    throw new UploadError(400, options.tooMany || 'Envie de 3 a 10 fotos e, se quiser, 1 vídeo.', 'too_many');
+  }
 
   const ready = [];
   for (const id of list) {
     let meta;
     try { meta = await readMeta(id); } catch (err) { throw new UploadError(409, EXPIRED_MESSAGE, 'uploads_missing'); }
+    if (options.fields && !options.fields.includes(meta.field)) throw new UploadError(400, 'Tipo de envio inválido.', 'bad_field');
     let stat;
     try { stat = await fsp.stat(partPath(id)); } catch (err) { throw new UploadError(409, EXPIRED_MESSAGE, 'uploads_missing'); }
     if (stat.size !== meta.size) throw new UploadError(409, 'Um dos arquivos não chegou completo. Toque em Enviar de novo.', 'uploads_missing');
     if (!matchesSignature(await readHead(partPath(id)), meta.type)) {
-      throw new UploadError(400, 'O conteúdo de um arquivo não corresponde ao tipo informado. Envie fotos JPG ou PNG e vídeo MP4, MOV ou WEBM válidos.', 'bad_file');
+      const rule = RULES[meta.field];
+      throw new UploadError(400, `O arquivo "${meta.name}" está danificado ou não é do tipo informado. ${rule ? rule.typeError : ''}`.trim(), 'bad_file');
     }
     ready.push({ id, meta });
   }

@@ -81,10 +81,15 @@ const trackLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (req, res) => {
-    req.flash('error', 'Muitas consultas seguidas. Aguarde alguns minutos e tente novamente.');
+    const message = 'Muitas consultas seguidas. Aguarde alguns minutos e tente novamente.';
+    if (req.xhr) return res.status(429).json({ ok: false, error: message, code: 'rate_limit' });
+    req.flash('error', message);
     return res.redirect('/os/acompanhar');
   }
 });
+
+// Resposta do pastor no acompanhamento: até 5 fotos ou PDFs.
+const REPLY_MAX_FILES = 5;
 
 const churchLookupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -168,6 +173,7 @@ function renderTrack(res, data = {}) {
     updates: data.updates || [],
     notifications: data.notifications || [],
     trackingCode: data.trackingCode || '',
+    replySent: data.replySent === true,
     formatDateTime,
     formatCategory,
     formatPriority
@@ -214,7 +220,8 @@ router.get('/os/igrejas/:code', churchLookupLimiter, async (req, res) => {
   return res.json({ found: true, church });
 });
 
-// Envio em partes usado pelo formulário (sem JavaScript, o envio continua pelo POST /os comum).
+// Envio em partes usado pelo formulário do pedido e pela resposta no acompanhamento
+// (sem JavaScript, os dois continuam pelo envio comum, num pedaço só).
 router.get('/os/envio/token', (req, res) => {
   res.set('Cache-Control', 'no-store');
   return res.json({ token: req.csrfToken() });
@@ -623,102 +630,178 @@ router.post('/os/acompanhar', trackLimiter, async (req, res) => {
 });
 
 router.post('/os/acompanhar/responder', trackLimiter, (req, res) => {
-  complementUpload.array('complementos', 5)(req, res, async (err) => {
-    if (err) {
-      let message = err.message || 'Falha no upload complementar.';
-      if (err.code === 'LIMIT_FILE_SIZE') message = 'Um ou mais arquivos excedem 10MB.';
-      if (err.code === 'LIMIT_FILE_COUNT') message = 'Envie no máximo 5 anexos complementares.';
+  complementUpload.array('complementos', REPLY_MAX_FILES)(req, res, async (err) => {
+    // A página com JavaScript recebe JSON: o aviso aparece sem perder a resposta e os arquivos escolhidos.
+    const asJson = req.xhr === true;
+    const fail = (status, message, code) => {
+      if (asJson) return res.status(status).json({ ok: false, error: message, code: code || 'invalid' });
       req.flash('error', message);
       return res.redirect('/os/acompanhar');
+    };
+    const sendDone = () => {
+      if (asJson) return res.json({ ok: true, redirect: '/os/acompanhar/respondido' });
+      return res.redirect('/os/acompanhar/respondido');
+    };
+
+    if (err) {
+      let message = err.message || 'Falha no envio dos arquivos.';
+      if (err.code === 'LIMIT_FILE_SIZE') message = 'Cada arquivo pode ter no máximo 10MB.';
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') message = `Envie no máximo ${REPLY_MAX_FILES} arquivos.`;
+      return fail(400, message, 'files');
     }
 
-    const files = req.files || [];
-    const csrfProtection = req.app.locals.csrfProtection;
-    return csrfProtection(req, res, async (csrfErr) => {
-      if (csrfErr) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Token inválido. Atualize a página e tente novamente.');
-        return res.redirect('/os/acompanhar');
-      }
+    let files = req.files || [];
+    const csrfError = await new Promise((resolve) => req.app.locals.csrfProtection(req, res, resolve));
+    if (csrfError) {
+      removeUploadedFiles(files, uploadDir);
+      return fail(403, 'Token inválido. Atualize a página e tente novamente.', 'csrf');
+    }
 
-      const identifier = normalizeOsIdentifier(req.body.protocol);
-      const contact = normalizeDigits(req.body.contact);
-      const message = req.body.message ? req.body.message.trim() : '';
+    const identifier = normalizeOsIdentifier(req.body.protocol);
+    const contact = normalizeDigits(req.body.contact);
+    const message = String(req.body.message || '').trim();
+    const uploadIds = [].concat(req.body.upload_ids || []).map(String).filter(Boolean);
 
-      if (!identifier || !contact || (!message && files.length === 0)) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Informe uma resposta ou envie novos anexos.');
-        return res.redirect('/os/acompanhar');
-      }
+    // A mesma resposta repetida (a confirmação se perdeu na internet) não é gravada de novo.
+    const submissionId = SUBMISSION_ID.test(String(req.body.submission_id || '')) ? String(req.body.submission_id) : '';
+    const previous = req.session && req.session.osReplied;
+    if (submissionId && previous && previous.submissionId === submissionId) {
+      removeUploadedFiles(files, uploadDir);
+      return sendDone();
+    }
 
-      const connection = await pool.getConnection();
+    if (!identifier || !contact || (!message && !files.length && !uploadIds.length)) {
+      removeUploadedFiles(files, uploadDir);
+      return fail(400, 'Escreva uma resposta ou escolha fotos ou arquivos para enviar.', 'required');
+    }
+    if (files.length + uploadIds.length > REPLY_MAX_FILES) {
+      removeUploadedFiles(files, uploadDir);
+      return fail(400, `Envie no máximo ${REPLY_MAX_FILES} arquivos.`, 'files');
+    }
+
+    // Confere o WhatsApp antes de mexer nos arquivos: corrigido o número, a nova tentativa não reenvia nada.
+    let found = null;
+    try {
+      const [lookupRows] = await pool.query(
+        `SELECT id, contact
+         FROM requests
+         WHERE (protocol = ? OR public_code = ?) AND os_kind IN (?, ?)
+         LIMIT 1`,
+        [identifier, identifier, ...OS_KIND_VALUES]
+      );
+      found = lookupRows[0] || null;
+    } catch (lookupErr) {
+      console.error(lookupErr);
+      removeUploadedFiles(files, uploadDir);
+      return fail(503, 'O sistema ficou fora do ar por um instante. Tente de novo em alguns minutos.', 'server');
+    }
+    if (!found || normalizeDigits(found.contact) !== contact) {
+      removeUploadedFiles(files, uploadDir);
+      return fail(400, 'O WhatsApp não confere com o informado no pedido. Use o mesmo número do envio.', 'contact');
+    }
+
+    // Arquivos que já chegaram em partes: confere cada um e move para a pasta definitiva.
+    if (!files.length && uploadIds.length) {
       try {
-        await connection.beginTransaction();
-
-        const [rows] = await connection.query(
-          `SELECT *
-           FROM requests
-           WHERE (protocol = ? OR public_code = ?) AND os_kind IN (?, ?)
-           LIMIT 1
-           FOR UPDATE`,
-          [identifier, identifier, ...OS_KIND_VALUES]
-        );
-
-        if (rows.length === 0 || normalizeDigits(rows[0].contact) !== contact) {
-          await connection.rollback();
-          removeUploadedFiles(files, uploadDir);
-          req.flash('error', 'O WhatsApp não confere com o informado no pedido. Use o mesmo número do envio.');
-          return res.redirect('/os/acompanhar');
-        }
-
-        const request = rows[0];
-        const updateMessage = message || 'Novos anexos complementares enviados pelo pastor.';
-        await connection.query(
-          `INSERT INTO request_updates (request_id, author_type, author_name, message)
-           VALUES (?, 'pastor', ?, ?)`,
-          [request.id, request.pastor_name, updateMessage]
-        );
-
-        if (files.length > 0) {
-          await insertRequestFiles(connection, request.id, 'anexo', files);
-        }
-
-        if (request.status === 'NECESSITA_AJUSTES') {
-          await connection.query(
-            `UPDATE requests SET status = 'EM_ANALISE' WHERE id = ?`,
-            [request.id]
-          );
-        }
-
-        await connection.query(
-          `INSERT INTO audit_logs (user_id, request_id, action, meta_json)
-           VALUES (NULL, ?, 'PUBLIC_OS_RESPONSE', JSON_OBJECT('files', ?))`,
-          [request.id, files.length]
-        );
-
-        await connection.query(
-          `INSERT INTO notification_logs (request_id, channel, event, recipient, message, status)
-           VALUES (?, 'system', 'OS_RESPONSE_RECEIVED', ?, ?, 'queued')`,
-          [request.id, request.contact, 'O pastor enviou resposta/anexos complementares pelo portal.']
-        );
-
-        await connection.commit();
-        req.flash('success', 'Resposta enviada com sucesso. A equipe técnica foi avisada no histórico interno.');
-
-        const data = await loadPublicOs(identifier, contact);
-        res.locals.csrfToken = req.csrfToken();
-        return renderTrack(res, data || {});
-      } catch (dbErr) {
-        console.error(dbErr);
-        await connection.rollback();
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Erro ao enviar resposta complementar.');
-        return res.redirect('/os/acompanhar');
-      } finally {
-        connection.release();
+        files = await chunkUploads.claimUploads(uploadIds, uploadDir, {
+          maxFiles: REPLY_MAX_FILES,
+          tooMany: `Envie no máximo ${REPLY_MAX_FILES} arquivos.`,
+          fields: ['complementos']
+        });
+      } catch (claimErr) {
+        if (!claimErr.status) console.error(claimErr);
+        return fail(claimErr.status || 500, claimErr.message || 'Não foi possível preparar os arquivos. Tente de novo.', claimErr.code || 'uploads_missing');
       }
-    });
+    }
+
+    let connection;
+    try {
+      connection = await pool.getConnection();
+    } catch (connErr) {
+      console.error(connErr);
+      removeUploadedFiles(files, uploadDir);
+      return fail(503, 'O sistema ficou fora do ar por um instante. Tente de novo em alguns minutos.', 'server');
+    }
+
+    try {
+      await connection.beginTransaction();
+
+      const [rows] = await connection.query(
+        `SELECT *
+         FROM requests
+         WHERE (protocol = ? OR public_code = ?) AND os_kind IN (?, ?)
+         LIMIT 1
+         FOR UPDATE`,
+        [identifier, identifier, ...OS_KIND_VALUES]
+      );
+
+      if (rows.length === 0 || normalizeDigits(rows[0].contact) !== contact) {
+        await connection.rollback().catch(() => {});
+        removeUploadedFiles(files, uploadDir);
+        return fail(400, 'O WhatsApp não confere com o informado no pedido. Use o mesmo número do envio.', 'contact');
+      }
+
+      const request = rows[0];
+      const updateMessage = message || 'Novos anexos complementares enviados pelo pastor.';
+      await connection.query(
+        `INSERT INTO request_updates (request_id, author_type, author_name, message)
+         VALUES (?, 'pastor', ?, ?)`,
+        [request.id, request.pastor_name, updateMessage]
+      );
+
+      if (files.length > 0) {
+        await insertRequestFiles(connection, request.id, 'anexo', files);
+      }
+
+      if (request.status === 'NECESSITA_AJUSTES') {
+        await connection.query(
+          `UPDATE requests SET status = 'EM_ANALISE' WHERE id = ?`,
+          [request.id]
+        );
+      }
+
+      await connection.query(
+        `INSERT INTO audit_logs (user_id, request_id, action, meta_json)
+         VALUES (NULL, ?, 'PUBLIC_OS_RESPONSE', JSON_OBJECT('files', ?))`,
+        [request.id, files.length]
+      );
+
+      await connection.query(
+        `INSERT INTO notification_logs (request_id, channel, event, recipient, message, status)
+         VALUES (?, 'system', 'OS_RESPONSE_RECEIVED', ?, ?, 'queued')`,
+        [request.id, request.contact, 'O pastor enviou resposta/anexos complementares pelo portal.']
+      );
+
+      await connection.commit();
+      req.session.osReplied = { submissionId, identifier: request.public_code || request.protocol, contact };
+      // Grava a sessão antes de responder: se a confirmação se perder, a nova tentativa reconhece a resposta já gravada.
+      if (typeof req.session.save === 'function') await new Promise((resolve) => req.session.save(() => resolve()));
+      return sendDone();
+    } catch (dbErr) {
+      console.error(dbErr);
+      await connection.rollback().catch(() => {});
+      removeUploadedFiles(files, uploadDir);
+      return fail(500, 'Erro ao enviar a resposta. Tente de novo em instantes.', 'server');
+    } finally {
+      connection.release();
+    }
   });
+});
+
+// Pedido atualizado depois da resposta (com ou sem JavaScript): pode ser recarregada sem reenviar nada.
+router.get('/os/acompanhar/respondido', async (req, res) => {
+  const replied = req.session && req.session.osReplied;
+  res.set('Cache-Control', 'no-store');
+  if (!replied) return res.redirect('/os/acompanhar');
+  try {
+    const data = await loadPublicOs(replied.identifier, replied.contact);
+    if (!data) return res.redirect('/os/acompanhar');
+    return renderTrack(res, { ...data, replySent: true });
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Erro ao consultar a OS Sonorização.');
+    return res.redirect('/os/acompanhar');
+  }
 });
 
 module.exports = router;
