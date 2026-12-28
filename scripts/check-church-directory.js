@@ -7,12 +7,12 @@ let uploadPending;
 const uploads = () => (req, res, callback) => { uploadPending = Promise.resolve(callback(null)); };
 require.cache[require.resolve('../src/middleware/upload')] = { exports: {
   createUploader: () => ({ fields: uploads, array: uploads }),
-  isVideoFile: () => false, IMAGE_MAX_BYTES: 10 * 1024 * 1024
+  isVideoFile: () => false, IMAGE_MAX_BYTES: 10 * 1024 * 1024, VIDEO_MAX_BYTES: 100 * 1024 * 1024, matchesSignature: () => true
 } };
 require.cache[require.resolve('../src/utils/files')] = { exports: { removeUploadedFiles: () => {} } };
 require.cache[require.resolve('../src/utils/dbFiles')] = { exports: { insertRequestFiles: async () => {}, createPdfBuffer: async () => Buffer.from('%PDF-test') } };
 require.cache[require.resolve('../src/utils/mailer')] = { exports: { notifyTeamNewRequest: async () => {} } };
-require.cache[require.resolve('../src/utils/schemaFeatures')] = { exports: { hasColumn: async () => true } };
+require.cache[require.resolve('../src/utils/schemaFeatures')] = { exports: { hasColumn: async () => true, hasTable: async () => false } };
 const queries = [];
 let commits = 0;
 let connections = 0;

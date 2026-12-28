@@ -3,6 +3,9 @@ const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const { drawOsPdf } = require('../utils/osPdf');
+const { drawPastorReportPdf, pastorReportFilename } = require('../utils/pastorReportPdf');
+const { videoShareLink } = require('../utils/videoLinks');
+const { coversForRequest, coverForVideo, saveVideoCover, isJpeg, COVER_MAX_BYTES } = require('../utils/videoCovers');
 const { drawReportsPdf } = require('../utils/reportsPdf');
 const { loadGroupStats, loadMonthly, loadFilterOptions } = require('../utils/reportStats');
 const { findIgreja } = require('../data/igrejasPE');
@@ -706,8 +709,17 @@ router.get('/admin/requests/:id', requireReviewer, async (req, res) => {
       fila = { total: ids.length, position: idx >= 0 ? idx + 1 : null, nextId: idx >= 0 ? ids[idx + 1] || null : ids[0] || null };
     }
     const replyTemplates = await loadTemplates();
+    // Vídeos: link assinado para o pastor assistir sem login e se já existe capa (prévia do relatório).
+    const videoCovers = await coversForRequest(requestId).catch(() => new Map());
+    const videoShare = {};
+    files.filter((file) => file.mime_type && file.mime_type.startsWith('video/')).forEach((file) => {
+      const link = videoShareLink(req.app.locals.siteUrl, file.id);
+      videoShare[file.id] = { url: link.url, validUntil: link.validUntilLabel, hasCover: videoCovers.has(Number(file.id)) };
+    });
     return res.render('admin/request-detail', {
       replyTemplates,
+      videoShare,
+      reportFilename: pastorReportFilename(request),
       title: `Analisar OS ${request.protocol}`,
       fila,
       planningOn: await hasColumn('requests', 'planning_semester'),
@@ -2074,6 +2086,111 @@ router.get('/admin/requests/:id/pdf', requireReviewer, async (req, res) => {
     console.error(err);
     req.flash('error', 'Erro ao gerar PDF da OS.');
     return res.redirect(`/admin/requests/${requestId}`);
+  }
+});
+
+// ---------- Relatório do pedido para o pastor (PDF para mandar pelo WhatsApp) ----------
+// Só o que o pastor já vê no acompanhamento, mais todas as fotos e o link do vídeo.
+router.get('/admin/requests/:id/relatorio', requireReviewer, async (req, res) => {
+  const requestId = Number(req.params.id);
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.* FROM requests r WHERE r.id = ? AND ${osKindWhere('r.')} LIMIT 1`,
+      [requestId, ...OS_KIND_VALUES]
+    );
+    if (!rows.length) {
+      req.flash('error', 'OS Sonorização não encontrada.');
+      return res.redirect('/admin/requests');
+    }
+    const request = rows[0];
+    const [files] = await pool.query(
+      `SELECT id, original_name, stored_name, mime_type, size_bytes, file_data, created_at
+       FROM request_files WHERE request_id = ? AND file_type = 'anexo' ORDER BY id ASC`,
+      [requestId]
+    );
+    const covers = await coversForRequest(requestId, { withData: true }).catch(() => new Map());
+    const siteUrl = req.app.locals.siteUrl;
+    const photos = files.filter((file) => file.mime_type && file.mime_type.startsWith('image/'));
+    const videos = files.filter((file) => file.mime_type && file.mime_type.startsWith('video/')).map((file) => {
+      const available = !!file.stored_name && fs.existsSync(path.join(uploadDir, path.basename(String(file.stored_name))));
+      const link = available ? videoShareLink(siteUrl, file.id) : null;
+      return {
+        id: file.id,
+        available,
+        url: link ? link.url : null,
+        validUntilLabel: link ? link.validUntilLabel : '',
+        cover: covers.get(Number(file.id)) || null
+      };
+    });
+    const code = request.public_code || request.protocol;
+    const filename = pastorReportFilename(request);
+    const pdfBuffer = await createPdfBuffer((doc) => {
+      drawPastorReportPdf(doc, { request, photos, videos, siteUrl, uploadDir });
+    }, {
+      size: 'A5',
+      margin: 0,
+      bufferPages: true,
+      info: {
+        Title: `Relatório do pedido ${code}${request.church_name ? ' · ' + request.church_name : ''}`,
+        Author: 'Equipe técnica de sonorização · ICM Pernambuco',
+        Subject: 'Pedido de sonorização'
+      }
+    });
+
+    pool.query(
+      `INSERT INTO audit_logs (user_id, request_id, action, meta_json)
+       VALUES (?, ?, 'PASTOR_REPORT_PDF', JSON_OBJECT('photos', ?, 'videos', ?))`,
+      [req.session.user.id, requestId, photos.length, videos.length]
+    ).catch(() => {});
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${req.query.baixar === '1' ? 'attachment' : 'inline'}; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(pdfBuffer);
+  } catch (err) {
+    console.error(err);
+    req.flash('error', 'Erro ao gerar o relatório do pedido.');
+    return res.redirect(`/admin/requests/${requestId}`);
+  }
+});
+
+// Capa do vídeo tirada no navegador da equipe (pedidos antigos, ou quando o aparelho do pastor não gerou).
+const rawCover = express.raw({ type: 'image/jpeg', limit: COVER_MAX_BYTES });
+router.post('/admin/requests/:id/videos/:fileId/capa', requireReviewer, (req, res, next) => rawCover(req, res, (err) => {
+  if (err) return res.status(err.status === 413 ? 413 : 400).json({ ok: false, error: 'A imagem da capa é grande demais.' });
+  return next();
+}), async (req, res) => {
+  const requestId = Number(req.params.id);
+  const fileId = Number(req.params.fileId);
+  try {
+    if (!isJpeg(req.body)) return res.status(400).json({ ok: false, error: 'Envie a capa em JPEG.' });
+    const [rows] = await pool.query(
+      `SELECT id FROM request_files
+       WHERE id = ? AND request_id = ? AND file_type = 'anexo' AND mime_type LIKE 'video/%'
+       LIMIT 1`,
+      [fileId, requestId]
+    );
+    if (!rows.length) return res.status(404).json({ ok: false, error: 'Vídeo não encontrado neste pedido.' });
+    const saved = await saveVideoCover({ requestId, videoFileId: fileId, buffer: req.body, durationSeconds: req.query.duracao, source: 'painel' });
+    if (!saved) return res.status(503).json({ ok: false, error: 'A capa não pôde ser guardada agora.' });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ ok: false, error: 'Erro ao guardar a capa do vídeo.' });
+  }
+});
+
+router.get('/admin/videos/:fileId/capa', requireReviewer, async (req, res) => {
+  try {
+    const cover = await coverForVideo(Number(req.params.fileId));
+    if (!cover || !cover.image_data) return res.status(404).end();
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(cover.image_data);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).end();
   }
 });
 module.exports = router;

@@ -108,6 +108,26 @@ const STEPS = [
       PRIMARY KEY (id),
       KEY idx_reply_templates_kind (kind, sort_order)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`]
+  },
+  {
+    // Um quadro de cada vídeo (JPEG), usado como capa no painel, no link do vídeo e no relatório em PDF.
+    // Fica fora de request_files para nunca ser contado nem listado como foto.
+    name: 'tabela request_video_covers (capa dos vídeos)',
+    needed: async () => true,
+    sql: [`CREATE TABLE IF NOT EXISTS request_video_covers (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      request_id BIGINT UNSIGNED NOT NULL,
+      video_file_id BIGINT UNSIGNED NOT NULL,
+      size_bytes INT UNSIGNED NOT NULL,
+      duration_seconds INT UNSIGNED NULL,
+      image_data MEDIUMBLOB NOT NULL,
+      source VARCHAR(20) NOT NULL DEFAULT 'envio',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uq_request_video_covers_file (video_file_id),
+      KEY idx_request_video_covers_request (request_id),
+      CONSTRAINT fk_request_video_covers_request FOREIGN KEY (request_id) REFERENCES requests(id) ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`]
   }
 ];
 

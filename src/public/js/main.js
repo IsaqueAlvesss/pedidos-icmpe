@@ -238,6 +238,30 @@
       if (code.length === 6 && code !== lastCode) lookup();
       if (code.length < 6) setHint('Digite os 6 números do código da igreja.');
     });
+
+    // Rascunho recuperado: mostra a igreja já confirmada sem refazer a busca (e sem apagar o que foi corrigido à mão).
+    if (churchCodeInput.form) churchCodeInput.form.addEventListener('pt:draft-restored', () => {
+      const code = churchCodeInput.value.replace(/\D/g, '');
+      previousCode = code;
+      if (!code) return;
+      if (!churchConfirmation || !churchConfirmation.checked) {
+        if (code.length === 6) lookup();
+        return;
+      }
+      const value = (id) => { const input = document.getElementById(id); return input ? input.value.trim() : ''; };
+      filledCode = code;
+      lastCode = code;
+      churchCard.replaceChildren();
+      churchCard.classList.add('is-confirmed');
+      const done = el('div', 'pt-church-done');
+      done.append(
+        el('strong', '', '✓ ' + (value('church_name') || 'Igreja ' + code)),
+        el('span', '', 'Polo ' + (value('district') || '-') + ' · ' + (value('area') || '') + ' · Pastor ' + (value('pastor_name') || '-') + ' · dados recuperados')
+      );
+      churchCard.appendChild(done);
+      churchCard.hidden = false;
+      setHint('Dados da igreja recuperados. Confira e continue.');
+    });
   }
 
   const preview = document.getElementById('orcamentos-preview');
@@ -334,6 +358,7 @@
         card.append(img, remove);
         gallery.append(card);
       });
+      if (extraPhotos.form) extraPhotos.form.dispatchEvent(new CustomEvent('pt:files-changed'));
     };
     extraPhotos.addEventListener('change', () => {
       const incoming = Array.from(extraPhotos.files || []);
@@ -407,17 +432,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let videoUrl = null;
 
   if (videoInput && videoPreview) {
+    const filesChanged = () => { if (videoInput.form) videoInput.form.dispatchEvent(new CustomEvent('pt:files-changed')); };
     videoInput.addEventListener('change', () => {
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       videoPreview.innerHTML = '';
       videoPreview.hidden = true;
+      ptVideoCover = null;
+      ptVideoCoverPending = null;
       const file = videoInput.files && videoInput.files[0];
-      if (!file) return;
+      if (!file) { filesChanged(); return; }
 
       if (file.size > VIDEO_MAX) {
         videoInput.value = '';
         videoPreview.hidden = false;
         videoPreview.innerHTML = '<div class="alert alert-warning mb-0">Este vídeo tem mais de 100MB. Grave um trecho mais curto ou envie pelo link (YouTube/Drive).</div>';
+        filesChanged();
         return;
       }
 
@@ -432,14 +461,14 @@ document.addEventListener('DOMContentLoaded', () => {
       info.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
       videoPreview.append(video, info);
       videoPreview.hidden = false;
-    });
-  }
+      filesChanged();
 
-  const submitButton = document.querySelector('[data-submit-os]');
-  if (submitButton) {
-    submitButton.closest('form').addEventListener('submit', () => {
-      submitButton.disabled = true;
-      submitButton.textContent = 'Enviando… não feche a página';
+      // Um quadro do vídeo vira a capa no painel e no relatório em PDF.
+      ptVideoCoverPending = captureVideoFrame(file).then((shot) => {
+        if (!shot || !videoInput.files || videoInput.files[0] !== file) return null;
+        ptVideoCover = { source: file, file: new File([shot.blob], 'capa-do-video.jpg', { type: 'image/jpeg', lastModified: Date.now() }), duration: shot.duration };
+        return ptVideoCover;
+      }).catch(() => null);
     });
   }
 
@@ -549,7 +578,71 @@ function compressPhoto(file) {
   });
 }
 
+// ---- Capa do vídeo: um quadro do começo do vídeo, em JPEG (painel e relatório em PDF) ----
+// captureVideoFrame(arquivo ou endereço) → { blob, duration } ou null
+let ptVideoCover = null; // { source: File do vídeo, file: File da capa, duration }
+let ptVideoCoverPending = null;
+
+function captureVideoFrame(source, options = {}) {
+  const maxSide = options.maxSide || 1280;
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    const url = typeof source === 'string' ? null : URL.createObjectURL(source);
+    const marks = [];
+    let settled = false;
+    const finish = (blob) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      video.removeAttribute('src');
+      try { video.load(); } catch (e) { /* ignora */ }
+      if (url) URL.revokeObjectURL(url);
+      resolve(blob ? { blob, duration } : null);
+    };
+    const timer = setTimeout(() => finish(null), options.timeout || 20000);
+    // Quadro quase todo preto não serve de capa: tenta mais adiante no vídeo.
+    const isDark = (canvas) => {
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = 24; probe.height = 24;
+        const pctx = probe.getContext('2d');
+        pctx.drawImage(canvas, 0, 0, 24, 24);
+        const px = pctx.getImageData(0, 0, 24, 24).data;
+        let bright = 0;
+        for (let i = 0; i < px.length; i += 4) if (Math.max(px[i], px[i + 1], px[i + 2]) > 40) bright += 1;
+        return bright < 24;
+      } catch (e) { return false; }
+    };
+    const grab = () => {
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (!w || !h) return finish(null);
+      const scale = Math.min(1, maxSide / Math.max(w, h));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      try { canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); } catch (e) { return finish(null); }
+      if (isDark(canvas) && marks.length) { video.currentTime = marks.shift(); return; }
+      try { canvas.toBlob((blob) => finish(isDark(canvas) ? null : blob), 'image/jpeg', 0.82); } catch (e) { finish(null); }
+    };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.addEventListener('loadedmetadata', () => {
+      const d = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      if (d) marks.push(Math.min(d * 0.5, 4), d * 0.8);
+      try { video.currentTime = d ? Math.min(1, d / 3) : 0.1; } catch (e) { finish(null); }
+    });
+    video.addEventListener('seeked', grab);
+    video.addEventListener('error', () => finish(null));
+    video.src = url || source;
+  });
+}
+
 document.addEventListener('submit', (event) => {
+  // O formulário do pedido espera as fotos sozinho, dentro do envio em partes.
+  if (event.target.dataset && event.target.dataset.osSender === 'on') return;
   if (pendingPhotos > 0) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -585,6 +678,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pendingPhotos -= 1;
         shot.classList.remove('is-busy');
       }
+      if (input.form) input.form.dispatchEvent(new CustomEvent('pt:files-changed'));
       if (!file) {
         frame.style.backgroundImage = '';
         shot.classList.remove('has-file');
@@ -705,58 +799,665 @@ document.addEventListener('click', async (event) => {
   setTimeout(() => { button.textContent = original; }, 2200);
 });
 
-// ---- Rascunho automático do formulário do pastor (só texto; fotos não ficam salvas) ----
-document.addEventListener('DOMContentLoaded', () => {
-  const KEY = 'icmpe-os-rascunho-v1';
-  if (document.querySelector('[data-clear-draft]')) {
-    try { localStorage.removeItem(KEY); } catch (e) { /* sem acesso */ }
-    return;
-  }
-  const form = document.querySelector('[data-channel-form]');
-  if (!form) return;
-  let store;
-  try { store = window.localStorage; store.getItem(KEY); } catch (e) { return; }
+// ---- Formulário do pedido: rascunho no próprio aparelho (texto, fotos e vídeo) ----
+// O texto fica no localStorage; fotos e vídeo no IndexedDB. Tudo é apagado quando o pedido é recebido.
+const PT_DRAFT_KEY = 'icmpe-os-rascunho-v1';
+const PT_SEND_KEY = 'icmpe-os-envio-id';
 
-  const fields = () => Array.from(form.elements).filter((el) => el.name && el.name !== '_csrf' && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button');
-  const serverFilled = fields().some((el) => (el.type === 'radio' || el.type === 'checkbox') ? false : String(el.value || '').trim() !== '' && el.tagName !== 'SELECT');
-
-  // restaura (se a página não voltou do servidor já preenchida)
-  let saved = null;
-  try { saved = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { saved = null; }
-  if (saved && saved.data && !serverFilled) {
-    let restored = 0;
-    fields().forEach((el) => {
-      if (!(el.name in saved.data)) return;
-      const v = saved.data[el.name];
-      if (el.type === 'radio' || el.type === 'checkbox') { el.checked = el.value === v; } else if (v) { el.value = v; restored += 1; }
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    if (restored) {
-      const bar = document.createElement('div');
-      bar.className = 'pt-draft-bar';
-      const txt = document.createElement('span');
-      txt.textContent = 'Recuperamos o que você já tinha digitado. As fotos precisam ser escolhidas de novo.';
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.textContent = 'Começar do zero';
-      clear.addEventListener('click', () => { store.removeItem(KEY); window.location.reload(); });
-      bar.append(txt, clear);
-      form.prepend(bar);
+const ptFileStore = (() => {
+  const DB_NAME = 'icmpe-os-rascunho';
+  const STORE = 'arquivos';
+  const KEY = 'atual';
+  let opening = null;
+  const open = () => {
+    if (!opening) {
+      opening = new Promise((resolve, reject) => {
+        let request;
+        try { request = window.indexedDB.open(DB_NAME, 1); } catch (err) { reject(err); return; }
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE);
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('indexedDB'));
+        request.onblocked = () => reject(new Error('indexedDB bloqueado'));
+      });
+      opening.catch(() => { opening = null; });
     }
-  }
+    return opening;
+  };
+  const run = (mode, action) => {
+    if (!window.indexedDB) return Promise.reject(new Error('sem indexedDB'));
+    return open().then((db) => new Promise((resolve, reject) => {
+      let request = null;
+      const tx = db.transaction(STORE, mode);
+      tx.oncomplete = () => resolve(request ? request.result : undefined);
+      tx.onerror = () => reject(tx.error || new Error('indexedDB'));
+      tx.onabort = () => reject(tx.error || new Error('indexedDB'));
+      request = action(tx.objectStore(STORE));
+    }));
+  };
+  return {
+    read: () => run('readonly', (store) => store.get(KEY)),
+    write: (value) => run('readwrite', (store) => store.put(value, KEY)),
+    clear: () => run('readwrite', (store) => store.delete(KEY)).catch(() => {})
+  };
+})();
 
-  let timer = null;
-  const save = () => {
+function ptClearDraft() {
+  try {
+    window.localStorage.removeItem(PT_DRAFT_KEY);
+    window.localStorage.removeItem(PT_SEND_KEY);
+  } catch (err) { /* sem acesso */ }
+  return ptFileStore.clear();
+}
+
+const ptPackFile = (file) => (file ? { name: file.name, type: file.type, lastModified: file.lastModified, blob: file } : null);
+const ptPackBuffer = async (file) => {
+  if (!file) return null;
+  const buffer = file.arrayBuffer ? await file.arrayBuffer() : await new Response(file).arrayBuffer();
+  return { name: file.name, type: file.type, lastModified: file.lastModified, buffer };
+};
+function ptUnpackFile(entry) {
+  if (!entry) return null;
+  const data = entry.blob || (entry.buffer ? new Blob([entry.buffer], { type: entry.type || '' }) : null);
+  if (!data) return null;
+  try {
+    return new File([data], entry.name || 'arquivo', { type: entry.type || data.type || '', lastModified: entry.lastModified || Date.now() });
+  } catch (err) {
+    return null;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('[data-clear-draft]')) { ptClearDraft(); return; }
+  const form = document.querySelector('form[data-os-form]');
+  if (!form) return;
+  let store = null;
+  try { store = window.localStorage; store.getItem(PT_DRAFT_KEY); } catch (e) { store = null; }
+
+  const shotInputs = Array.from(form.querySelectorAll('.pt-shot input[type="file"]'));
+  const extraInput = form.querySelector('#extra-photos');
+  const videoInput = form.querySelector('#video-file');
+  const canSetFiles = (() => { try { return !!new DataTransfer().files; } catch (e) { return false; } })();
+  const fields = () => Array.from(form.elements).filter((el) => el.name && el.name !== '_csrf' && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button');
+  // Página que voltou do servidor já preenchida (envio sem JavaScript): o texto de lá vale mais que o rascunho.
+  const serverFilled = fields().some((el) => el.type !== 'radio' && el.type !== 'checkbox' && el.tagName !== 'SELECT' && String(el.value || '').trim() !== '');
+  let restoring = true;
+
+  let textTimer = null;
+  const saveText = () => {
+    if (!store) return;
     const data = {};
     fields().forEach((el) => {
       if (el.type === 'radio' || el.type === 'checkbox') { if (el.checked) data[el.name] = el.value; } else { data[el.name] = el.value; }
     });
-    try { store.setItem(KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* cheio */ }
+    try { store.setItem(PT_DRAFT_KEY, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* sem espaço */ }
   };
-  form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 400); });
-  form.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(save, 400); });
+  const scheduleText = () => { if (restoring) return; clearTimeout(textTimer); textTimer = setTimeout(saveText, 400); };
+
+  let fileTimer = null;
+  let fileQueue = Promise.resolve();
+  const saveFiles = () => {
+    const files = {
+      shots: shotInputs.map((input) => (input.files && input.files[0]) || null),
+      extras: extraInput ? Array.from(extraInput.files || []) : [],
+      video: (videoInput && videoInput.files && videoInput.files[0]) || null
+    };
+    const hasAny = files.shots.some(Boolean) || files.extras.length > 0 || !!files.video;
+    // Tenta guardar tudo; sem espaço, guarda só as fotos; por último, as fotos como dados simples.
+    const versions = [
+      async () => ({ shots: files.shots.map(ptPackFile), extras: files.extras.map(ptPackFile), video: ptPackFile(files.video) }),
+      async () => ({ shots: files.shots.map(ptPackFile), extras: files.extras.map(ptPackFile), video: null, videoSkipped: !!files.video }),
+      async () => ({ shots: await Promise.all(files.shots.map(ptPackBuffer)), extras: await Promise.all(files.extras.map(ptPackBuffer)), video: null, videoSkipped: !!files.video })
+    ];
+    fileQueue = fileQueue.then(async () => {
+      if (!hasAny) { await ptFileStore.clear(); return; }
+      for (const build of versions) {
+        try { await ptFileStore.write({ at: Date.now(), ...(await build()) }); return; } catch (err) { /* próxima forma */ }
+      }
+    }).catch(() => {});
+  };
+  const scheduleFiles = () => { if (restoring) return; clearTimeout(fileTimer); fileTimer = setTimeout(saveFiles, 300); };
+
+  const restoreText = (saved) => {
+    let count = 0;
+    fields().forEach((el) => {
+      if (!(el.name in saved.data)) return;
+      const value = saved.data[el.name];
+      if (el.type === 'radio' || el.type === 'checkbox') {
+        el.checked = el.value === value;
+      } else {
+        if (!value) return;
+        el.value = value;
+        count += 1;
+      }
+      if (el.id === 'church_code') return; // a igreja volta já confirmada, sem refazer a busca
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const optional = form.querySelector('.pt-optional');
+    if (optional && ['equipment_console', 'equipment_speakers', 'equipment_microphones', 'previous_attempts'].some((name) => saved.data[name])) optional.open = true;
+    return count;
+  };
+
+  const restoreFiles = async () => {
+    const none = { photos: 0, video: false, missing: false };
+    let record = null;
+    try { record = await ptFileStore.read(); } catch (err) { return none; }
+    if (!record) return none;
+    const shots = (record.shots || []).map(ptUnpackFile);
+    const extras = (record.extras || []).map(ptUnpackFile).filter(Boolean);
+    const video = ptUnpackFile(record.video);
+    const wantedPhotos = shots.filter(Boolean).length + extras.length;
+    if (!canSetFiles) return { photos: 0, video: false, missing: wantedPhotos > 0 || !!video || !!record.videoSkipped };
+    let photos = 0;
+    let videoBack = false;
+    const put = (input, files) => {
+      if (!input || !files.length) return false;
+      try {
+        const transfer = new DataTransfer();
+        files.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      } catch (err) {
+        return false;
+      }
+    };
+    shotInputs.forEach((input, index) => { if (shots[index] && put(input, [shots[index]])) photos += 1; });
+    if (put(extraInput, extras)) photos += extras.length;
+    if (video) videoBack = put(videoInput, [video]);
+    return { photos, video: videoBack, missing: photos < wantedPhotos || (!!video && !videoBack) || !!record.videoSkipped };
+  };
+
+  const when = (at) => {
+    if (!at) return '';
+    const d = new Date(at);
+    const pad = (n) => String(n).padStart(2, '0');
+    return ` (${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${pad(d.getHours())}:${pad(d.getMinutes())})`;
+  };
+  const showBar = (at, files) => {
+    const bar = document.createElement('div');
+    bar.className = 'pt-draft-bar';
+    bar.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    let message = 'Continuamos de onde você parou' + when(at);
+    if (files.photos && files.video) message += ', com as fotos e o vídeo.';
+    else if (files.photos) message += ', com as fotos.';
+    else if (files.video) message += ', com o vídeo.';
+    else message += '.';
+    message += files.missing ? ' Escolha de novo as fotos ou o vídeo que faltarem.' : ' Confira e toque em Enviar.';
+    text.textContent = message;
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = 'Começar do zero';
+    clear.addEventListener('click', () => {
+      clear.disabled = true;
+      restoring = true; // não grava nada enquanto apaga
+      Promise.race([ptClearDraft(), new Promise((resolve) => setTimeout(resolve, 1500))]).then(() => window.location.reload());
+    });
+    bar.append(text, clear);
+    form.prepend(bar);
+  };
+
+  form.addEventListener('input', scheduleText);
+  form.addEventListener('change', scheduleText);
+  form.addEventListener('pt:files-changed', scheduleFiles);
+  // Ao trocar de aplicativo (câmera, WhatsApp), grava na hora: o celular pode fechar a página.
+  const flush = () => { if (restoring) return; clearTimeout(textTimer); saveText(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
+
+  (async () => {
+    let saved = null;
+    if (store) { try { saved = JSON.parse(store.getItem(PT_DRAFT_KEY) || 'null'); } catch (e) { saved = null; } }
+    const textCount = !serverFilled && saved && saved.data ? restoreText(saved) : 0;
+    const files = await restoreFiles();
+    restoring = false;
+    if (textCount) form.dispatchEvent(new CustomEvent('pt:draft-restored'));
+    if (textCount || files.photos || files.video) showBar(saved && saved.at, files);
+    if (files.photos || files.video) scheduleFiles();
+  })();
 });
+
+// ---- Envio do pedido em partes ----
+// Cada parte é uma requisição curta, então a internet fraca não derruba o envio: se cair, ele tenta de novo
+// e continua de onde parou. Se não der, nada do que foi preenchido se perde.
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('form[data-os-form]');
+  if (!form) return;
+  const button = form.querySelector('[data-submit-os]');
+  const supported = !!(window.FormData && FormData.prototype.delete && window.XMLHttpRequest && window.Promise && window.WeakMap && window.Blob && Blob.prototype.slice);
+  if (!supported) {
+    form.addEventListener('submit', () => { if (button) { button.disabled = true; button.textContent = 'Enviando… não feche a página'; } });
+    return;
+  }
+  form.dataset.osSender = 'on';
+
+  const panel = form.querySelector('[data-send-panel]');
+  const bar = form.querySelector('[data-send-bar]');
+  const track = form.querySelector('[data-send-track]');
+  const titleEl = form.querySelector('[data-send-title]');
+  const percentEl = form.querySelector('[data-send-percent]');
+  const sizeEl = form.querySelector('[data-send-size]');
+  const detailEl = form.querySelector('[data-send-detail]');
+  const errorEl = form.querySelector('[data-send-error]');
+  const DETAIL = 'Não feche esta página. Se a internet cair, o envio continua de onde parou.';
+  const NET_ERROR = 'A internet caiu durante o envio. O que você preencheu, as fotos e o vídeo continuam salvos neste aparelho. Quando a conexão melhorar, toque em "Tentar enviar de novo": o envio continua de onde parou.';
+  const CHUNK_MAX = 1024 * 1024;
+  const CHUNK_MIN = 128 * 1024;
+  const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp' };
+  let uploaded = new WeakMap(); // arquivo -> { id, received, done }: na nova tentativa, só manda o que falta
+  let chunkSize = 512 * 1024;
+  let token = '';
+  let sending = false;
+  let wakeLock = null;
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // Espera o tempo pedido, ou menos se a internet voltar antes.
+  const pause = (ms) => new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); window.removeEventListener('online', done); resolve(); };
+    const timer = setTimeout(done, ms);
+    if (navigator.onLine === false) window.addEventListener('online', done);
+  });
+  const backoff = (n) => Math.min(15000, 1000 * 2 ** Math.min(n, 4));
+  const userError = (message, code) => Object.assign(new Error(message), { userMessage: message, code });
+  const mb = (bytes) => (bytes / (1024 * 1024)).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const setTitle = (text) => { if (titleEl) titleEl.textContent = text; };
+  const setDetail = (text) => { if (detailEl) detailEl.textContent = text; };
+
+  const request = (method, url, options = {}) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (token) xhr.setRequestHeader('CSRF-Token', token);
+    Object.keys(options.headers || {}).forEach((key) => xhr.setRequestHeader(key, options.headers[key]));
+    xhr.timeout = options.timeout || 60000;
+    if (options.onProgress && xhr.upload) xhr.upload.onprogress = (event) => { if (event.lengthComputable) options.onProgress(event.loaded); };
+    xhr.onload = () => {
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (err) { data = null; }
+      resolve({ status: xhr.status, data });
+    };
+    const broken = (timeout) => () => reject(Object.assign(new Error('rede'), { network: true, timeout }));
+    xhr.onerror = broken(false);
+    xhr.onabort = broken(false);
+    xhr.ontimeout = broken(true);
+    xhr.send(options.body === undefined ? null : options.body);
+  });
+  // Sem JSON (página de erro do proxy, servidor reiniciando) ou erro 5xx passageiro: vale tentar de novo.
+  const retryable = (res) => !res.data || (res.status >= 500 && res.data.code !== 'busy');
+
+  const refreshToken = async () => {
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      try {
+        const res = await request('GET', '/os/envio/token', { timeout: 20000 });
+        if (res.status === 200 && res.data && res.data.token) {
+          token = res.data.token;
+          const hidden = form.querySelector('input[name="_csrf"]');
+          if (hidden) hidden.value = token;
+          return token;
+        }
+      } catch (err) { /* tenta de novo */ }
+      setDetail('Conectando ao servidor…');
+      await pause(1500 * attempt);
+    }
+    throw userError(NET_ERROR, 'network');
+  };
+
+  const startFile = async (item) => {
+    for (let attempt = 1; ; attempt += 1) {
+      let res;
+      try {
+        res = await request('POST', '/os/envio/arquivo', {
+          body: JSON.stringify({ field: item.field, name: item.name, type: item.type, size: item.file.size }),
+          headers: { 'Content-Type': 'application/json' },
+          timeout: 30000
+        });
+      } catch (err) {
+        if (attempt >= 6) throw userError(NET_ERROR, 'network');
+        setDetail('A internet oscilou. Tentando de novo…');
+        await pause(backoff(attempt));
+        continue;
+      }
+      if (res.status === 200 && res.data && res.data.id) return { id: res.data.id, received: 0, done: false };
+      if (res.status === 403 && res.data && res.data.code === 'csrf' && attempt < 3) { await refreshToken(); continue; }
+      if (retryable(res) && attempt < 6) { await pause(backoff(attempt)); continue; }
+      throw userError((res.data && res.data.error) || 'Não foi possível começar o envio de um arquivo. Tente de novo.', res.data && res.data.code);
+    }
+  };
+
+  const uploadFile = async (item, report) => {
+    let state = uploaded.get(item.file);
+    if (state && state.done) { report(item.file.size); return state.id; }
+    if (!state) { state = await startFile(item); uploaded.set(item.file, state); }
+    const size = item.file.size;
+    let failures = 0;
+    let conflicts = 0;
+    let restarts = 0;
+    while (state.received < size) {
+      const start = state.received;
+      const end = Math.min(size, start + chunkSize);
+      const began = Date.now();
+      let res;
+      try {
+        res = await request('POST', '/os/envio/arquivo/' + state.id, {
+          body: item.file.slice(start, end),
+          headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Offset': String(start) },
+          timeout: 45000,
+          onProgress: (loaded) => report(start + Math.min(loaded, end - start))
+        });
+      } catch (err) {
+        failures += 1;
+        if (err.timeout) chunkSize = Math.max(CHUNK_MIN, Math.floor(chunkSize / 2));
+        if (failures >= 8) throw userError(NET_ERROR, 'network');
+        setDetail('A internet oscilou. Tentando de novo…');
+        await pause(backoff(failures));
+        continue;
+      }
+      const data = res.data || {};
+      if (res.status === 200 && typeof data.received === 'number') {
+        state.received = data.received;
+        failures = 0;
+        conflicts = 0;
+        report(state.received);
+        setDetail(DETAIL);
+        if (Date.now() - began < 5000 && chunkSize < CHUNK_MAX) chunkSize = Math.min(CHUNK_MAX, chunkSize * 2);
+        continue;
+      }
+      // A parte já tinha chegado (a resposta é que se perdeu): continua de onde o servidor está.
+      if (res.status === 409 && typeof data.received === 'number' && conflicts < 20) { conflicts += 1; state.received = data.received; report(state.received); continue; }
+      // O servidor não tem mais este arquivo (passou muito tempo): manda o arquivo de novo.
+      if (res.status === 404 && restarts < 2) {
+        restarts += 1;
+        state = await startFile(item);
+        uploaded.set(item.file, state);
+        report(0);
+        continue;
+      }
+      if (res.status === 403 && data.code === 'csrf' && failures < 3) { failures += 1; await refreshToken(); continue; }
+      if (res.status === 413 && chunkSize > CHUNK_MIN) { chunkSize = Math.max(CHUNK_MIN, Math.floor(chunkSize / 2)); continue; }
+      if (retryable(res) && failures < 8) {
+        failures += 1;
+        setDetail('O servidor demorou a responder. Tentando de novo…');
+        await pause(backoff(failures));
+        continue;
+      }
+      throw userError(data.error || 'Não foi possível enviar um dos arquivos. Tente de novo.', data.code);
+    }
+    state.done = true;
+    return state.id;
+  };
+
+  const typeOf = (file) => file.type || TYPES[String(file.name || '').split('.').pop().toLowerCase()] || '';
+  const collect = () => {
+    const items = [];
+    const add = (field, file) => { if (file) items.push({ field, file, name: file.name, type: typeOf(file) }); };
+    form.querySelectorAll('.pt-shot input[type="file"]').forEach((input) => add('fotos', input.files && input.files[0]));
+    const extra = form.querySelector('#extra-photos');
+    if (extra) Array.from(extra.files || []).forEach((file) => add('fotos', file));
+    const videoInput = form.querySelector('#video-file');
+    const video = videoInput && videoInput.files && videoInput.files[0];
+    add('video', video);
+    if (video && ptVideoCover && ptVideoCover.source === video) add('capa', ptVideoCover.file);
+    return items;
+  };
+
+  const showProgress = (done, total) => {
+    const pct = total ? Math.max(0, Math.min(100, Math.floor((done / total) * 100))) : 0;
+    if (bar) bar.style.width = pct + '%';
+    if (track) track.setAttribute('aria-valuenow', String(pct));
+    if (percentEl) percentEl.textContent = pct + '%';
+    if (sizeEl) sizeEl.textContent = `${mb(done)} de ${mb(total)} MB`;
+    if (button) button.textContent = 'Enviando… ' + pct + '%';
+  };
+
+  const submissionId = () => {
+    let id = '';
+    try { id = window.localStorage.getItem(PT_SEND_KEY) || ''; } catch (err) { id = ''; }
+    if (!/^[a-f0-9]{32}$/.test(id)) {
+      const bytes = new Uint8Array(16);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      try { window.localStorage.setItem(PT_SEND_KEY, id); } catch (err) { /* sem acesso */ }
+    }
+    return id;
+  };
+
+  // Registra o pedido. Repetir é seguro: o servidor reconhece o mesmo envio e não cria outro pedido.
+  const finalize = async (data) => {
+    for (let attempt = 1; ; attempt += 1) {
+      let res;
+      try {
+        res = await request('POST', form.getAttribute('action') || '/os', { body: data, timeout: 180000 });
+      } catch (err) {
+        if (attempt >= 4) throw userError(NET_ERROR, 'network');
+        setDetail('A internet oscilou. Tentando de novo…');
+        await pause(backoff(attempt));
+        continue;
+      }
+      if (res.status === 403 && res.data && res.data.code === 'csrf' && attempt < 3) { await refreshToken(); data.set('_csrf', token); continue; }
+      if (retryable(res) && attempt < 4) { await pause(backoff(attempt)); continue; }
+      return res;
+    }
+  };
+
+  const keepAwake = async () => {
+    try { if (navigator.wakeLock && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (err) { wakeLock = null; }
+  };
+  const letSleep = () => { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
+  document.addEventListener('visibilitychange', () => { if (sending && document.visibilityState === 'visible') keepAwake(); });
+  window.addEventListener('beforeunload', (event) => {
+    if (!sending) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
+  // Erros que apontam um campo: o aviso aparece no próprio campo, que fica marcado até ser corrigido.
+  const FIELD_BY_CODE = { contact: 'contact', church: 'church_code' };
+  const showError = (message, code) => {
+    if (errorEl) { errorEl.textContent = message; errorEl.hidden = false; }
+    if (panel) panel.classList.add('is-paused');
+    setTitle('Envio pausado');
+    setDetail('Nada se perdeu: o que você preencheu continua salvo neste aparelho.');
+    if (button) { button.disabled = false; button.textContent = 'Tentar enviar de novo'; }
+    form.removeAttribute('aria-busy');
+    const field = FIELD_BY_CODE[code] ? document.getElementById(FIELD_BY_CODE[code]) : null;
+    if (field && typeof field.setCustomValidity === 'function') {
+      field.setCustomValidity(message);
+      const clear = () => {
+        field.setCustomValidity('');
+        field.removeEventListener('input', clear);
+        field.removeEventListener('change', clear);
+      };
+      field.addEventListener('input', clear);
+      field.addEventListener('change', clear);
+      field.reportValidity();
+      return;
+    }
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const target = errorEl || panel;
+    if (target) target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  };
+
+  const send = async () => {
+    if (sending) return;
+    sending = true;
+    if (errorEl) errorEl.hidden = true;
+    if (panel) { panel.hidden = false; panel.classList.remove('is-paused'); }
+    if (button) { button.disabled = true; button.textContent = 'Enviando…'; }
+    form.setAttribute('aria-busy', 'true');
+    setTitle('Preparando o envio…');
+    setDetail(DETAIL);
+    keepAwake();
+    try {
+      while (typeof pendingPhotos === 'number' && pendingPhotos > 0) await wait(200);
+      if (ptVideoCoverPending) await Promise.race([ptVideoCoverPending, wait(4000)]);
+      await refreshToken();
+      for (let round = 1; ; round += 1) {
+        const items = collect();
+        const total = items.reduce((sum, item) => sum + item.file.size, 0);
+        const progress = items.map(() => 0);
+        const photoCount = items.filter((item) => item.field === 'fotos').length;
+        const ids = [];
+        let photoNumber = 0;
+        for (let i = 0; i < items.length; i += 1) {
+          if (items[i].field === 'fotos') { photoNumber += 1; setTitle(`Enviando as fotos (${photoNumber} de ${photoCount})…`); }
+          if (items[i].field === 'video') setTitle('Enviando o vídeo…');
+          ids.push(await uploadFile(items[i], (bytes) => {
+            progress[i] = bytes;
+            showProgress(progress.reduce((a, b) => a + b, 0), total);
+          }));
+          progress[i] = items[i].file.size;
+        }
+        showProgress(total, total);
+        setTitle('Registrando o pedido…');
+        const data = new FormData(form);
+        data.delete('fotos');
+        data.delete('video');
+        data.set('_csrf', token);
+        data.set('submission_id', submissionId());
+        ids.forEach((id) => data.append('upload_ids', id));
+        const sentVideo = items.find((item) => item.field === 'video');
+        if (sentVideo && ptVideoCover && ptVideoCover.source === sentVideo.file && ptVideoCover.duration) data.set('video_duration', String(Math.round(ptVideoCover.duration)));
+        const res = await finalize(data);
+        if (res.status === 200 && res.data && res.data.ok) {
+          sending = false;
+          setTitle('Pedido recebido! Abrindo o código de acompanhamento…');
+          await Promise.race([ptClearDraft(), wait(1500)]);
+          window.location.assign(res.data.redirect || '/os/enviada');
+          return;
+        }
+        const info = res.data || {};
+        // Os arquivos expiraram no servidor: manda tudo de novo uma vez, sem a pessoa precisar fazer nada.
+        if (info.code === 'uploads_missing' && round < 2) { uploaded = new WeakMap(); continue; }
+        throw userError(info.error || `O servidor não conseguiu registrar o pedido (erro ${res.status}). O que você preencheu continua salvo. Tente de novo em alguns minutos.`, info.code);
+      }
+    } catch (err) {
+      if (!err.userMessage) console.error(err);
+      sending = false;
+      showError(err.userMessage || NET_ERROR, err.code);
+    } finally {
+      sending = false;
+      letSleep();
+    }
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    send();
+  });
+});
+
+// ---- Relatório para o pastor (painel): capa do vídeo, PDF e compartilhar pelo WhatsApp ----
+(() => {
+  const button = document.querySelector('[data-report-button]');
+  const panel = document.querySelector('[data-report-panel]');
+  if (!button || !panel || !window.fetch) return;
+  const title = panel.querySelector('[data-report-title]');
+  const meta = panel.querySelector('[data-report-meta]');
+  const actions = panel.querySelector('[data-report-actions]');
+  const shareButton = panel.querySelector('[data-report-share]');
+  const download = panel.querySelector('[data-report-download]');
+  const hint = panel.querySelector('[data-report-hint]');
+  const label = button.textContent;
+  let file = null;
+  let blobUrl = null;
+  let busy = false;
+
+  // Vídeo sem capa (pedidos antigos): tira um quadro aqui mesmo e guarda no servidor, uma vez por vídeo.
+  const ensureCovers = async () => {
+    const videos = Array.from(document.querySelectorAll('video[data-cover-missing]'));
+    for (const video of videos) {
+      title.textContent = 'Preparando a prévia do vídeo…';
+      const shot = await captureVideoFrame(video.currentSrc || video.getAttribute('src'), { timeout: 15000 });
+      if (!shot) continue;
+      try {
+        const query = shot.duration ? `?duracao=${Math.round(shot.duration)}` : '';
+        const res = await fetch(video.dataset.coverUpload + query, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'image/jpeg', 'CSRF-Token': button.dataset.csrf || '', 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+          body: shot.blob
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          video.removeAttribute('data-cover-missing');
+          if (!video.poster) video.poster = URL.createObjectURL(shot.blob);
+        }
+      } catch (err) {
+        // sem capa: o relatório usa a arte padrão no lugar da prévia
+      }
+    }
+  };
+
+  button.addEventListener('click', async (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) return;
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    panel.hidden = false;
+    panel.setAttribute('aria-busy', 'true');
+    actions.hidden = true;
+    meta.textContent = '';
+    hint.textContent = '';
+    title.textContent = 'Gerando o relatório…';
+    button.textContent = 'Gerando relatório…';
+    try {
+      await ensureCovers();
+      title.textContent = 'Gerando o relatório…';
+      const res = await fetch(button.href, { credentials: 'same-origin' });
+      if (!res.ok || !(res.headers.get('Content-Type') || '').includes('application/pdf')) throw new Error('relatorio');
+      const blob = await res.blob();
+      const name = button.dataset.reportName || 'relatorio.pdf';
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = URL.createObjectURL(blob);
+      file = new File([blob], name, { type: 'application/pdf' });
+      download.href = blobUrl;
+      download.download = name;
+      download.hidden = false;
+      let canShare = false;
+      try { canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (err) { canShare = false; }
+      shareButton.hidden = !canShare;
+      // Sem Compartilhar (computador), o botão principal passa a ser o de baixar.
+      download.classList.toggle('btn-primary', !canShare);
+      download.classList.toggle('btn-light', canShare);
+      title.textContent = 'Relatório pronto';
+      meta.textContent = `${name} · ${(blob.size / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+      hint.textContent = canShare
+        ? 'Toque em Compartilhar e escolha o WhatsApp e a conversa do pastor.'
+        : 'Baixe o PDF e arraste para a conversa do pastor no WhatsApp Web.';
+    } catch (err) {
+      file = null;
+      shareButton.hidden = true;
+      download.hidden = true;
+      title.textContent = 'Não foi possível gerar o relatório';
+      hint.textContent = 'Tente de novo em instantes. Se continuar, use Abrir para ver o PDF em outra aba.';
+    } finally {
+      actions.hidden = false;
+      panel.removeAttribute('aria-busy');
+      button.textContent = label;
+      busy = false;
+    }
+  });
+
+  shareButton.addEventListener('click', async () => {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], text: button.dataset.shareText || '' });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      try {
+        await navigator.share({ files: [file] });
+      } catch (again) {
+        if (again && again.name === 'AbortError') return;
+        hint.textContent = 'O compartilhamento não abriu neste aparelho. Baixe o PDF e envie pelo WhatsApp.';
+      }
+    }
+  });
+})();
 
 // Confirmação antes de enviar formulários marcados com data-confirm
 document.addEventListener('submit', (event) => {

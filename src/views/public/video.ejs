@@ -1,0 +1,51 @@
+<%- include('../partials/layout-top') %>
+
+<div class="os-portal pt">
+  <header class="pt-topbar">
+    <a class="pt-brand" href="/os/acompanhar">
+      <span class="pt-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 20 20"><rect x="2" y="7" width="2.4" height="6" rx="1"/><rect x="6.4" y="4" width="2.4" height="12" rx="1"/><rect x="10.8" y="9" width="2.4" height="2" rx="1"/><rect x="15.2" y="6" width="2.4" height="8" rx="1"/></svg>
+      </span>
+      <span class="pt-brand-text">ICM Pernambuco <em>Sonorização</em></span>
+    </a>
+    <nav class="pt-nav">
+      <a href="/os/acompanhar">Acompanhar pedido</a>
+    </nav>
+  </header>
+
+  <main class="pt-main pt-video-page">
+    <% if (unavailable || !video) { %>
+      <section class="pt-card pt-video-off" role="alert">
+        <h1><%= unavailable ? unavailable.title : 'Vídeo indisponível' %></h1>
+        <p><%= unavailable ? unavailable.message : 'Fale com a equipe técnica de sonorização.' %></p>
+        <div class="pt-actions">
+          <a class="pt-btn-ghost" href="/os/acompanhar">Acompanhar um pedido</a>
+        </div>
+      </section>
+    <% } else { %>
+      <div class="pt-video-head">
+        <p class="pt-kicker">Vídeo do pedido <span class="pt-mono"><%= video.code %></span></p>
+        <h1><%= video.churchName || 'Igreja' %></h1>
+        <% if (video.city) { %><p class="pt-video-city"><%= video.city %></p><% } %>
+      </div>
+
+      <div class="pt-video-frame">
+        <video controls playsinline preload="metadata"<% if (video.poster) { %> poster="<%= video.poster %>"<% } %> data-video-player>
+          <source src="<%= video.src %>" type="<%= video.mimeType %>">
+          <source src="<%= video.src %>">
+        </video>
+      </div>
+
+      <p class="pt-video-error" data-video-error hidden>Este aparelho não conseguiu tocar o vídeo aqui. Toque em “Baixar o vídeo” e abra no aplicativo de vídeos.</p>
+
+      <div class="pt-actions pt-video-actions">
+        <a class="pt-btn-ghost" href="<%= video.downloadUrl %>" download>Baixar o vídeo (<%= video.sizeMb %> MB)</a>
+      </div>
+      <p class="pt-video-note">Vídeo enviado pela igreja para a triagem de sonorização. Este link abre sem senha até <%= video.validUntil %>. Se não tocar aqui, baixe o vídeo.</p>
+    <% } %>
+  </main>
+
+  <footer class="pt-footer">Equipe técnica de sonorização · ICM Pernambuco</footer>
+</div>
+
+<%- include('../partials/layout-bottom') %>

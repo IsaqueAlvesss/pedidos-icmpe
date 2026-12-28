@@ -39,6 +39,7 @@
   ];
   const queuedNotes = notifications.filter(function(n) { return n.status === 'queued'; });
   const requesterFirst = String(request.requester_name || '').trim().split(/\s+/)[0] || '';
+  const shareText = `A Paz do Senhor! Segue o relatório do pedido ${code} (${request.church_name || 'igreja'}), ${videoCount ? 'com as fotos e o vídeo' : 'com as fotos'}, para avaliarmos juntos.`;
   const pastorWa = whatsappUrl(request.contact, `A Paz do Senhor${requesterFirst ? ', ' + requesterFirst : ''}! Sou da equipe técnica de sonorização da ICM Pernambuco e falo sobre o pedido ${code} (${request.church_name || ''}).`);
   // Respostas prontas: editáveis pela equipe em /admin/respostas
   const rt = (typeof replyTemplates !== 'undefined' && replyTemplates) || { adjust: [], opinion: [], reject: [] };
@@ -90,7 +91,8 @@
       </ol>
       <div class="tri-tools">
         <% if (pastorWa) { %><a class="btn btn-light btn-sm" href="<%= pastorWa %>" target="_blank" rel="noopener">WhatsApp do contato</a><% } %>
-        <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/pdf">Baixar PDF</a>
+        <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/relatorio" target="_blank" rel="noopener" data-report-button data-csrf="<%= csrfToken %>" data-report-name="<%= typeof reportFilename !== 'undefined' ? reportFilename : 'relatorio.pdf' %>" data-share-text="<%= shareText %>">Relatório para o pastor</a>
+        <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/pdf" title="PDF completo para a equipe, com checklist e histórico">PDF interno</a>
         <button class="btn btn-light btn-sm" type="button" data-copy-target="#combens-summary" data-copy-done="Resumo copiado!">Copiar resumo para o COMBENS</button>
       </div>
       <%
@@ -116,17 +118,38 @@
         summaryLines.push('', 'Evidências (fotos/vídeo) no painel de triagem da ICM PE.');
         const combensSummary = summaryLines.join(String.fromCharCode(10));
       %>
+      <div class="tri-report" data-report-panel hidden>
+        <div class="tri-report-main" aria-live="polite">
+          <strong data-report-title>Gerando o relatório…</strong>
+          <span data-report-meta></span>
+        </div>
+        <div class="tri-report-actions" data-report-actions hidden>
+          <button class="btn btn-primary btn-sm" type="button" data-report-share hidden>Compartilhar</button>
+          <a class="btn btn-light btn-sm" data-report-download>Baixar PDF</a>
+          <a class="btn btn-light btn-sm" href="/admin/requests/<%= request.id %>/relatorio" target="_blank" rel="noopener">Abrir</a>
+        </div>
+        <p class="tri-report-hint" data-report-hint></p>
+      </div>
       <textarea id="combens-summary" class="visually-hidden" readonly tabindex="-1" aria-hidden="true"><%= combensSummary %></textarea>
     </header>
 
     <section class="tri-section">
       <h2>Vídeo <small><%= videoCount ? videoCount + ' enviado(s)' : 'nenhum enviado' %></small></h2>
-      <% videoFiles.forEach(function(file) { %>
-        <div class="tri-video"><video controls preload="metadata" playsinline src="/files/<%= file.id %>/download"></video></div>
+      <% videoFiles.forEach(function(file) { const share = (typeof videoShare !== 'undefined' && videoShare[file.id]) || null; %>
+        <div class="tri-video"><video controls preload="metadata" playsinline src="/files/<%= file.id %>/download"<% if (share && share.hasCover) { %> poster="/admin/videos/<%= file.id %>/capa"<% } else if (share) { %> data-cover-missing data-cover-upload="/admin/requests/<%= request.id %>/videos/<%= file.id %>/capa"<% } %>></video></div>
         <div class="tri-video-cap">
           <span>Arquivo enviado pelo pastor · <%= (file.size_bytes / (1024 * 1024)).toFixed(1) %> MB</span>
           <a href="/files/<%= file.id %>/download" target="_blank" rel="noopener">Abrir em nova aba</a>
         </div>
+        <% if (share) { %>
+          <div class="tri-video-share">
+            <label for="video-link-<%= file.id %>">Link para o pastor assistir <small>abre sem senha até <%= share.validUntil %></small></label>
+            <div class="tri-video-share-row">
+              <input id="video-link-<%= file.id %>" class="form-control form-control-sm" type="text" value="<%= share.url %>" readonly>
+              <button class="btn btn-light btn-sm" type="button" data-copy-target="#video-link-<%= file.id %>" data-copy-done="Link copiado!">Copiar link</button>
+            </div>
+          </div>
+        <% } %>
       <% }) %>
       <% if (request.video_link) { %>
         <% if (embedUrl) { %>
@@ -152,7 +175,7 @@
             <a class="btn btn-light btn-sm" href="/files/<%= file.id %>/download?attachment=1">Baixar foto <%= i + 1 %> · <%= file.original_name %></a>
           <% }) %>
         </div>
-        <p class="form-text">Baixe as fotos originais para anexar ao COMBENS do Presbit?rio.</p>
+        <p class="form-text">Baixe as fotos originais para anexar ao COMBENS do Presbitério.</p>
         <div class="tri-photos">
           <% imageFiles.forEach(function(file, i) { const label = i < 3 ? photoLabels[i] : 'Foto complementar'; %>
             <a class="tri-photo" href="/files/<%= file.id %>/download" data-lightbox data-caption="<%= label %>">

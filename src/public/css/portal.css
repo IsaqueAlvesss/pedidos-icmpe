@@ -343,6 +343,21 @@ body.ui-public > div > div > main > .alert {
 .pt-draft-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; border-radius: 14px; background: var(--brand-50); color: var(--brand); font-weight: 600; font-size: 0.9rem; }
 .pt-draft-bar button { border: 0; background: #fff; color: var(--brand); font: inherit; font-weight: 800; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
 
+/* Salvamento automático e envio em partes */
+.pt-autosave-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 0.86rem; font-weight: 600; }
+.pt-autosave-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--brand); }
+.pt-sending { margin-top: 16px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.pt-sending-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pt-sending-head strong { color: var(--ink); font-weight: 800; }
+.pt-sending-head span { font-family: var(--mono); font-weight: 700; color: var(--brand); }
+.pt-sending-track { height: 10px; margin: 10px 0 8px; border-radius: 999px; background: var(--brand-50); overflow: hidden; }
+.pt-sending-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--brand); transition: width 0.35s ease; }
+.pt-sending p { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.pt-sending [data-send-size]:not(:empty)::after { content: ' ·'; }
+.pt-sending.is-paused .pt-sending-track span { background: var(--amber); }
+.pt-sending.is-paused .pt-sending-head span { color: #8A5800; }
+.pt-send-error { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: #FCEBEB; color: #7A1C1C; border-left: 4px solid #D93A3A; font-size: 0.92rem; font-weight: 600; }
+
 /* Dicas de foto */
 @media (max-width: 560px) {
   .pt-actions { flex-direction: column; }
@@ -394,3 +409,19 @@ body.ui-public > div > div > main > .alert {
 .pt-faq-cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 28px 0 10px; }
 .pt-church-confirm { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 20px; font-size: .9rem; line-height: 1.5; cursor: pointer; }
 .pt-church-confirm input { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; accent-color: #2147C6; }
+
+/* Página do vídeo (link do relatório para o pastor) */
+.pt-video-page { max-width: 760px; }
+.pt-video-head { text-align: center; margin: 8px 0 18px; }
+.pt-video-head .pt-kicker { margin-bottom: 10px; }
+.pt-video-head h1 { font-weight: 800; font-size: clamp(1.5rem, 5vw, 2.2rem); line-height: 1.12; letter-spacing: -0.03em; color: var(--ink); margin: 0; overflow-wrap: anywhere; }
+.pt-video-city { margin: 6px 0 0; color: var(--muted); }
+.pt-video-frame { background: #0E1630; border-radius: 18px; overflow: hidden; box-shadow: 0 18px 40px rgba(11, 21, 48, 0.18); }
+.pt-video-frame video { display: block; width: 100%; max-height: 76vh; background: #0E1630; }
+.pt-video-error { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: #FDF4E3; color: #6B4500; border-left: 4px solid var(--amber); }
+.pt-video-actions { justify-content: center; }
+.pt-video-note { text-align: center; color: var(--muted); font-size: 0.86rem; max-width: 52ch; margin: 12px auto 0; }
+.pt-video-off { text-align: center; }
+.pt-video-off h1 { font-weight: 800; font-size: 1.35rem; color: var(--ink); margin: 0 0 6px; }
+.pt-video-off p { color: var(--muted); margin: 0; }
+.pt-video-off .pt-actions { justify-content: center; }

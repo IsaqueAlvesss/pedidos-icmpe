@@ -13,6 +13,8 @@ const { formatDateTime, formatCategory, formatPriority } = require('../utils/for
 const { notifyTeamNewRequest } = require('../utils/mailer');
 const { findIgreja, resolveChurch, POLOS_PE } = require('../data/igrejasPE');
 const { hasColumn } = require('../utils/schemaFeatures');
+const chunkUploads = require('../utils/chunkUploads');
+const { saveVideoCoverFile, cleanDuration } = require('../utils/videoCovers');
 
 const router = express.Router();
 const OS_KIND = 'OS_SONORIZACAO';
@@ -46,10 +48,32 @@ const createOsLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: (req, res) => {
-    req.flash('error', 'Muitas OS enviadas a partir desta conexão. Aguarde uma hora e tente novamente.');
+    const message = 'Muitas OS enviadas a partir desta conexão. Aguarde uma hora e tente novamente.';
+    if (req.xhr) return res.status(429).json({ ok: false, error: message, code: 'rate_limit' });
+    req.flash('error', message);
     return res.redirect('/os/nova');
   }
 });
+
+// Envio em partes: um pedido completo usa até 12 arquivos e algumas centenas de partes.
+const uploadStartLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 150,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: 'Muitos envios seguidos desta conexão. Aguarde alguns minutos e toque em Enviar de novo.', code: 'rate_limit' })
+});
+
+const uploadChunkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ ok: false, error: 'Muitos envios seguidos desta conexão. Aguarde alguns minutos e toque em Enviar de novo.', code: 'rate_limit' })
+});
+
+const rawChunk = express.raw({ type: 'application/octet-stream', limit: chunkUploads.CHUNK_MAX_BYTES + 64 * 1024 });
+const SUBMISSION_ID = /^[a-f0-9]{32}$/;
 
 const trackLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -190,271 +214,366 @@ router.get('/os/igrejas/:code', churchLookupLimiter, async (req, res) => {
   return res.json({ found: true, church });
 });
 
+// Envio em partes usado pelo formulário (sem JavaScript, o envio continua pelo POST /os comum).
+router.get('/os/envio/token', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ token: req.csrfToken() });
+});
+
+function sendUploadError(res, err) {
+  if (err && err.status) return res.status(err.status).json({ ok: false, error: err.message, code: err.code });
+  console.error(err);
+  return res.status(500).json({ ok: false, error: 'Falha ao receber o arquivo. Tente de novo.', code: 'server' });
+}
+
+router.post('/os/envio/arquivo', uploadStartLimiter, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const started = await chunkUploads.startUpload({ field: body.field, name: body.name, type: body.type, size: body.size });
+    return res.json({ ok: true, ...started });
+  } catch (err) {
+    return sendUploadError(res, err);
+  }
+});
+
+router.post('/os/envio/arquivo/:id', uploadChunkLimiter, (req, res, next) => rawChunk(req, res, (err) => {
+  if (!err) return next();
+  const tooLarge = err.status === 413 || err.type === 'entity.too.large';
+  return res.status(tooLarge ? 413 : 400).json({
+    ok: false,
+    error: tooLarge ? 'Parte grande demais.' : 'Parte inválida.',
+    code: tooLarge ? 'chunk_too_large' : 'bad_chunk'
+  });
+}), async (req, res) => {
+  try {
+    const result = await chunkUploads.appendChunk(req.params.id, req.get('X-Upload-Offset'), req.body);
+    if (result.conflict) return res.status(409).json({ ok: false, received: result.received, code: 'offset' });
+    return res.json({ ok: true, received: result.received });
+  } catch (err) {
+    return sendUploadError(res, err);
+  }
+});
+
 router.post('/os', createOsLimiter, (req, res) => {
   upload.fields([{ name: 'fotos', maxCount: 10 }, { name: 'video', maxCount: 1 }])(req, res, async (err) => {
+    // O formulário com JavaScript recebe JSON e mostra o aviso sem perder nada do que foi preenchido.
+    const asJson = req.xhr === true;
+    const fail = (status, message, options = {}) => {
+      if (asJson) return res.status(status).json({ ok: false, error: message, code: options.code || 'invalid' });
+      req.flash('error', message);
+      if (options.keepForm) {
+        res.locals.csrfToken = req.csrfToken();
+        return renderNewOs(res, { form: req.body });
+      }
+      return res.redirect('/os/nova');
+    };
+    const sendCreated = (created) => {
+      if (asJson) return res.json({ ok: true, redirect: '/os/enviada', publicCode: created.publicCode });
+      return res.render('public/os-success', {
+        title: 'OS Sonorização recebida',
+        protocol: created.protocol,
+        publicCode: created.publicCode,
+        contact: created.contact
+      });
+    };
+
     if (err) {
       let message = err.message || 'Falha no upload.';
       if (err.code === 'LIMIT_FILE_SIZE') message = 'O vídeo excede 100MB. Grave um trecho mais curto (até 1 minuto).';
       if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') message = 'Envie de 3 a 10 fotos e, se quiser, 1 vídeo.';
-      req.flash('error', message);
-      return res.redirect('/os/nova');
+      return fail(400, message, { code: 'upload' });
     }
 
-    const photos = (req.files && req.files.fotos) || [];
-    const videos = (req.files && req.files.video) || [];
+    let photos = (req.files && req.files.fotos) || [];
+    let videos = (req.files && req.files.video) || [];
+    let covers = [];
+    const sentFiles = [...photos, ...videos];
+
+    const csrfError = await new Promise((resolve) => req.app.locals.csrfProtection(req, res, resolve));
+    if (csrfError) {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return fail(403, 'Token inválido. Atualize a página e tente novamente.', { code: 'csrf' });
+    }
+
+    // O mesmo envio repetido (a resposta se perdeu na internet) devolve o pedido já criado.
+    const submissionId = SUBMISSION_ID.test(String(req.body.submission_id || '')) ? String(req.body.submission_id) : '';
+    const previous = req.session && req.session.osCreated;
+    if (submissionId && previous && previous.submissionId === submissionId) {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return sendCreated(previous);
+    }
+
+    const {
+      pastor_name,
+      church_name,
+      church_code,
+      contact,
+      district,
+      sound_need_type,
+      current_sound_status,
+      equipment_console,
+      equipment_speakers,
+      equipment_microphones,
+      issue_frequency,
+      issue_severity,
+      video_link,
+      previous_attempts,
+      description
+    } = req.body;
+
+    const churchCode = String(church_code || '').replace(/\D/g, '');
+    const official = findIgreja(churchCode);
+    const area = String(req.body.area || (official && official.area) || '').trim();
+    const cleanedContact = normalizePhone(contact);
+    // Cidade saiu do formulário: vem do cadastro da igreja (editável no painel) ou da relação oficial.
+    let savedCity = '';
+    try {
+      const [cityRows] = await pool.query('SELECT city FROM churches WHERE church_code = ? LIMIT 1', [churchCode]);
+      savedCity = String((cityRows[0] && cityRows[0].city) || '').trim();
+    } catch (cityErr) {
+      console.error(cityErr);
+    }
+    const cityName = savedCity || (official && official.city) || '';
+    const fillerName = String(req.body.requester_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const churchNeeds = String(req.body.church_needs || '').trim().slice(0, 2000);
+    const hasNeedsColumn = await hasColumn('requests', 'church_needs');
+    const required = [
+      fillerName,
+      churchNeeds,
+      pastor_name,
+      church_name,
+      churchCode,
+      cleanedContact,
+      district,
+      sound_need_type,
+      current_sound_status,
+      issue_frequency,
+      issue_severity,
+      description
+    ];
+
+    // Os campos são conferidos antes dos arquivos: assim um erro de digitação não obriga a reenviar as fotos.
+    if (req.body.church_confirmed !== 'on') {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return fail(400, 'Confirme os dados da igreja antes de enviar o pedido.', { keepForm: true, code: 'church' });
+    }
+
+    if (required.some((value) => !value)) {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return fail(400, 'Preencha todos os campos obrigatórios.', { keepForm: true, code: 'required' });
+    }
+
+    if (!needTypes.includes(sound_need_type)) {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return fail(400, 'Selecione um tipo de OS válido.', { keepForm: true, code: 'need' });
+    }
+
+    if (!isValidPhone(cleanedContact)) {
+      removeUploadedFiles(sentFiles, uploadDir);
+      return fail(400, 'Informe um WhatsApp/telefone válido com DDD, por exemplo (81) 9 9876-5432.', { keepForm: true, code: 'contact' });
+    }
+
+    // Arquivos que já chegaram em partes: confere cada um e move para a pasta definitiva.
+    const uploadIds = [].concat(req.body.upload_ids || []).map(String).filter(Boolean);
+    if (!sentFiles.length && uploadIds.length) {
+      let claimed;
+      try {
+        claimed = await chunkUploads.claimUploads(uploadIds, uploadDir);
+      } catch (claimErr) {
+        if (!claimErr.status) console.error(claimErr);
+        return fail(claimErr.status || 500, claimErr.message || 'Não foi possível preparar os arquivos. Tente de novo.', { code: claimErr.code || 'uploads_missing' });
+      }
+      photos = claimed.filter((file) => file.fieldname === 'fotos');
+      videos = claimed.filter((file) => file.fieldname === 'video');
+      covers = videos.length ? claimed.filter((file) => file.fieldname === 'capa').slice(0, 1) : [];
+      removeUploadedFiles(claimed.filter((file) => !photos.includes(file) && !videos.includes(file) && !covers.includes(file)), uploadDir);
+    }
     const files = [...photos, ...videos];
+    const allFiles = [...files, ...covers];
+
     if (photos.length < 3 || photos.length > 10) {
-      removeUploadedFiles(files, uploadDir);
-      req.flash('error', 'Envie de 3 a 10 fotos para a triagem técnica.');
-      return res.redirect('/os/nova');
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(400, 'Envie de 3 a 10 fotos para a triagem técnica.', { code: 'photos' });
     }
 
     const onlyImages = photos.every((file) => ['image/jpeg', 'image/png'].includes(file.mimetype));
     if (!onlyImages) {
-      removeUploadedFiles(files, uploadDir);
-      req.flash('error', 'Para OS Sonorização, envie apenas imagens JPG ou PNG.');
-      return res.redirect('/os/nova');
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(400, 'Para OS Sonorização, envie apenas imagens JPG ou PNG.', { code: 'photos' });
     }
 
     if (photos.some((file) => file.size > IMAGE_MAX_BYTES)) {
-      removeUploadedFiles(files, uploadDir);
-      req.flash('error', 'Cada foto pode ter no máximo 10MB.');
-      return res.redirect('/os/nova');
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(400, 'Cada foto pode ter no máximo 10MB.', { code: 'photos' });
     }
 
-    if (videos.some((file) => !isVideoFile(file))) {
-      removeUploadedFiles(files, uploadDir);
-      req.flash('error', 'O vídeo deve estar em MP4, MOV ou WEBM.');
-      return res.redirect('/os/nova');
+    if (videos.length > 1 || videos.some((file) => !isVideoFile(file))) {
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(400, 'O vídeo deve estar em MP4, MOV ou WEBM.', { code: 'video' });
     }
 
-    const csrfProtection = req.app.locals.csrfProtection;
-    return csrfProtection(req, res, async (csrfErr) => {
-      if (csrfErr) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Token inválido. Atualize a página e tente novamente.');
-        return res.redirect('/os/nova');
+    const protocol = generateOsProtocol();
+    let connection;
+    try {
+      connection = await pool.getConnection();
+    } catch (connErr) {
+      console.error(connErr);
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(503, 'O sistema ficou fora do ar por um instante. Tente de novo em alguns minutos.', { code: 'server' });
+    }
+
+    try {
+      await connection.beginTransaction();
+      const publicCode = await generateUniquePublicCode(connection);
+
+      const [duplicateRows] = await connection.query(
+        `SELECT id, protocol, public_code, status
+         FROM requests
+         WHERE church_code = ?
+           AND os_kind IN (?, ?)
+           AND status NOT IN ('RECUSADO','CONCLUIDA')
+         ORDER BY created_at DESC
+         LIMIT 1
+         FOR UPDATE`,
+        [churchCode, ...OS_KIND_VALUES]
+      );
+
+      if (duplicateRows.length > 0) {
+        await connection.rollback().catch(() => {});
+        removeUploadedFiles(allFiles, uploadDir);
+        const duplicate = duplicateRows[0];
+        return fail(409, `Já existe uma OS aberta para esta igreja (${duplicate.public_code || duplicate.protocol}) com status ${duplicate.status}. Acompanhe ou aguarde o encerramento antes de abrir outra.`, { keepForm: true, code: 'duplicate' });
       }
 
-      const {
-        pastor_name,
-        church_name,
-        church_code,
-        contact,
-        district,
-        sound_need_type,
-        current_sound_status,
-        equipment_console,
-        equipment_speakers,
-        equipment_microphones,
-        issue_frequency,
-        issue_severity,
-        video_link,
-        previous_attempts,
-        description
-      } = req.body;
+      await connection.query(
+        `INSERT INTO churches (church_code, church_name, city, district, area, pastor_name, contact)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           church_name = VALUES(church_name),
+           city = COALESCE(NULLIF(VALUES(city), ''), city),
+           district = VALUES(district),
+           area = COALESCE(NULLIF(VALUES(area), ''), area),
+           pastor_name = VALUES(pastor_name),
+           contact = VALUES(contact),
+           is_active = 1`,
+        [
+          churchCode,
+          church_name.trim(),
+          cityName,
+          district.trim(),
+          String(area || '').trim(),
+          pastor_name.trim(),
+          cleanedContact
+        ]
+      );
 
-      const churchCode = String(church_code || '').replace(/\D/g, '');
-      const official = findIgreja(churchCode);
-      const area = String(req.body.area || (official && official.area) || '').trim();
-      const cleanedContact = normalizePhone(contact);
-      // Cidade saiu do formulário: vem do cadastro da igreja (editável no painel) ou da relação oficial.
-      let savedCity = '';
-      try {
-        const [cityRows] = await pool.query('SELECT city FROM churches WHERE church_code = ? LIMIT 1', [churchCode]);
-        savedCity = String((cityRows[0] && cityRows[0].city) || '').trim();
-      } catch (err) {
-        console.error(err);
-      }
-      const cityName = savedCity || (official && official.city) || '';
-      const fillerName = String(req.body.requester_name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-      const churchNeeds = String(req.body.church_needs || '').trim().slice(0, 2000);
-      const hasNeedsColumn = await hasColumn('requests', 'church_needs');
-      const required = [
-        fillerName,
-        churchNeeds,
-        pastor_name,
-        church_name,
-        churchCode,
-        cleanedContact,
-        district,
-        sound_need_type,
-        current_sound_status,
-        issue_frequency,
-        issue_severity,
-        description
-      ];
-
-      if (req.body.church_confirmed !== 'on') {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Confirme os dados da igreja antes de enviar o pedido.');
-        res.locals.csrfToken = req.csrfToken();
-        return renderNewOs(res, { form: req.body });
-      }
-
-      if (required.some((value) => !value)) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Preencha todos os campos obrigatórios.');
-        res.locals.csrfToken = req.csrfToken();
-        return renderNewOs(res, { form: req.body });
-      }
-
-      if (!needTypes.includes(sound_need_type)) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Selecione um tipo de OS válido.');
-        res.locals.csrfToken = req.csrfToken();
-        return renderNewOs(res, { form: req.body });
-      }
-
-      if (!isValidPhone(cleanedContact)) {
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Informe um WhatsApp/telefone válido.');
-        res.locals.csrfToken = req.csrfToken();
-        return renderNewOs(res, { form: req.body });
-      }
-
-      const protocol = generateOsProtocol();
-      const connection = await pool.getConnection();
-
-      try {
-        await connection.beginTransaction();
-        const publicCode = await generateUniquePublicCode(connection);
-
-        const [duplicateRows] = await connection.query(
-          `SELECT id, protocol, public_code, status
-           FROM requests
-           WHERE church_code = ?
-             AND os_kind IN (?, ?)
-             AND status NOT IN ('RECUSADO','CONCLUIDA')
-           ORDER BY created_at DESC
-           LIMIT 1
-           FOR UPDATE`,
-          [churchCode, ...OS_KIND_VALUES]
-        );
-
-        if (duplicateRows.length > 0) {
-          await connection.rollback();
-          removeUploadedFiles(files, uploadDir);
-          const duplicate = duplicateRows[0];
-          req.flash('error', `Já existe uma OS aberta para esta igreja (${duplicate.public_code || duplicate.protocol}) com status ${duplicate.status}. Acompanhe ou aguarde o encerramento antes de abrir outra.`);
-          res.locals.csrfToken = req.csrfToken();
-          return renderNewOs(res, { form: req.body });
-        }
-
-        await connection.query(
-          `INSERT INTO churches (church_code, church_name, city, district, area, pastor_name, contact)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             church_name = VALUES(church_name),
-             city = COALESCE(NULLIF(VALUES(city), ''), city),
-             district = VALUES(district),
-             area = COALESCE(NULLIF(VALUES(area), ''), area),
-             pastor_name = VALUES(pastor_name),
-             contact = VALUES(contact),
-             is_active = 1`,
-          [
-            churchCode,
-            church_name.trim(),
-            cityName,
-            district.trim(),
-            String(area || '').trim(),
-            pastor_name.trim(),
-            cleanedContact
-          ]
-        );
-
-        const [result] = await connection.query(
-          `INSERT INTO requests
-           (protocol, public_code, requester_user_id, requester_name, pastor_name, church_name, church_code, contact,
-            city, district, area, os_kind, sound_need_type, current_sound_status, equipment_console,
-            equipment_speakers, equipment_microphones, issue_frequency, issue_severity, video_link, previous_attempts,
-            category, description, priority, status)
-           VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Som', ?, ?, 'ABERTA')`,
-          [
-            protocol,
-            publicCode,
-            fillerName,
-            pastor_name.trim(),
-            church_name.trim(),
-            churchCode,
-            cleanedContact,
-            cityName,
-            district.trim(),
-            String(area || '').trim(),
-            OS_KIND,
-            sound_need_type,
-            current_sound_status,
-            equipment_console || null,
-            equipment_speakers || null,
-            equipment_microphones || null,
-            issue_frequency,
-            issue_severity,
-            video_link || null,
-            previous_attempts || null,
-            hasNeedsColumn ? description.trim() : `${description.trim()}
-
-O que a igreja precisa: ${churchNeeds}`,
-            issue_severity === 'Critica' ? 'Alta' : issue_severity
-          ]
-        );
-
-        const requestId = result.insertId;
-        if (hasNeedsColumn) {
-          await connection.query('UPDATE requests SET church_needs = ? WHERE id = ?', [churchNeeds, requestId]);
-        }
-        await insertRequestFiles(connection, requestId, 'anexo', files);
-        if (videos.length) {
-          await connection.query(
-            `INSERT INTO request_updates (request_id, author_type, author_name, message)
-             VALUES (?, 'sistema', 'Portal', 'Vídeo de evidência anexado pelo pastor.')`,
-            [requestId]
-          );
-        }
-
-        await connection.query(
-          `INSERT INTO request_updates (request_id, author_type, author_name, message)
-           VALUES (?, 'sistema', 'Portal', ?)`,
-          [requestId, `OS criada no portal público. Código de acompanhamento: ${publicCode}.`]
-        );
-
-        await connection.query(
-          `INSERT INTO audit_logs (user_id, request_id, action, meta_json)
-           VALUES (NULL, ?, 'CREATE_OS_SONORIZACAO', JSON_OBJECT('protocol', ?, 'public_code', ?))`,
-          [requestId, protocol, publicCode]
-        );
-
-        await connection.query(
-          `INSERT INTO notification_logs (request_id, channel, event, recipient, message, status)
-           VALUES (?, 'system', 'OS_CREATED', ?, ?, 'queued')`,
-          [requestId, cleanedContact, `OS ${publicCode} recebida. A equipe técnica fará a triagem.`]
-        );
-
-        await connection.commit();
-        req.session.receipt = { id: requestId, protocol };
-        notifyTeamNewRequest({
-          id: requestId,
-          publicCode,
-          churchName: church_name.trim(),
-          city: cityName,
-          severity: issue_severity,
-          description: description.trim()
-        }).catch(() => {});
-        return res.render('public/os-success', {
-          title: 'OS Sonorização recebida',
+      const [result] = await connection.query(
+        `INSERT INTO requests
+         (protocol, public_code, requester_user_id, requester_name, pastor_name, church_name, church_code, contact,
+          city, district, area, os_kind, sound_need_type, current_sound_status, equipment_console,
+          equipment_speakers, equipment_microphones, issue_frequency, issue_severity, video_link, previous_attempts,
+          category, description, priority, status)
+         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Som', ?, ?, 'ABERTA')`,
+        [
           protocol,
           publicCode,
-          contact: cleanedContact
-        });
-      } catch (dbErr) {
-        console.error(dbErr);
-        await connection.rollback();
-        removeUploadedFiles(files, uploadDir);
-        req.flash('error', 'Erro ao salvar a OS Sonorização. Tente novamente em instantes.');
-        return res.redirect('/os/nova');
-      } finally {
-        connection.release();
+          fillerName,
+          pastor_name.trim(),
+          church_name.trim(),
+          churchCode,
+          cleanedContact,
+          cityName,
+          district.trim(),
+          String(area || '').trim(),
+          OS_KIND,
+          sound_need_type,
+          current_sound_status,
+          equipment_console || null,
+          equipment_speakers || null,
+          equipment_microphones || null,
+          issue_frequency,
+          issue_severity,
+          video_link || null,
+          previous_attempts || null,
+          hasNeedsColumn ? description.trim() : `${description.trim()}
+
+O que a igreja precisa: ${churchNeeds}`,
+          issue_severity === 'Critica' ? 'Alta' : issue_severity
+        ]
+      );
+
+      const requestId = result.insertId;
+      if (hasNeedsColumn) {
+        await connection.query('UPDATE requests SET church_needs = ? WHERE id = ?', [churchNeeds, requestId]);
       }
-    });
+      const fileIds = await insertRequestFiles(connection, requestId, 'anexo', files);
+      const videoFileId = videos.length ? fileIds[photos.length] || null : null;
+      if (videos.length) {
+        await connection.query(
+          `INSERT INTO request_updates (request_id, author_type, author_name, message)
+           VALUES (?, 'sistema', 'Portal', 'Vídeo de evidência anexado pelo pastor.')`,
+          [requestId]
+        );
+      }
+
+      await connection.query(
+        `INSERT INTO request_updates (request_id, author_type, author_name, message)
+         VALUES (?, 'sistema', 'Portal', ?)`,
+        [requestId, `OS criada no portal público. Código de acompanhamento: ${publicCode}.`]
+      );
+
+      await connection.query(
+        `INSERT INTO audit_logs (user_id, request_id, action, meta_json)
+         VALUES (NULL, ?, 'CREATE_OS_SONORIZACAO', JSON_OBJECT('protocol', ?, 'public_code', ?))`,
+        [requestId, protocol, publicCode]
+      );
+
+      await connection.query(
+        `INSERT INTO notification_logs (request_id, channel, event, recipient, message, status)
+         VALUES (?, 'system', 'OS_CREATED', ?, ?, 'queued')`,
+        [requestId, cleanedContact, `OS ${publicCode} recebida. A equipe técnica fará a triagem.`]
+      );
+
+      await connection.commit();
+      req.session.receipt = { id: requestId, protocol };
+      req.session.osCreated = { submissionId, protocol, publicCode, contact: cleanedContact };
+      // Grava a sessão antes de responder: se a resposta se perder, a nova tentativa reconhece o pedido já criado.
+      if (typeof req.session.save === 'function') await new Promise((resolve) => req.session.save(() => resolve()));
+      // Capa do vídeo (quadro capturado no aparelho do pastor): tabela própria, depois do pedido gravado.
+      // Se falhar, o pedido continua valendo; a capa pode ser refeita pelo painel.
+      if (covers.length) {
+        await saveVideoCoverFile({ file: covers[0], requestId, videoFileId, durationSeconds: cleanDuration(req.body.video_duration), source: 'envio' }).catch(() => false);
+      }
+      notifyTeamNewRequest({
+        id: requestId,
+        publicCode,
+        churchName: church_name.trim(),
+        city: cityName,
+        severity: issue_severity,
+        description: description.trim()
+      }).catch(() => {});
+      return sendCreated(req.session.osCreated);
+    } catch (dbErr) {
+      console.error(dbErr);
+      await connection.rollback().catch(() => {});
+      removeUploadedFiles(allFiles, uploadDir);
+      return fail(500, 'Erro ao salvar a OS Sonorização. Tente novamente em instantes.', { code: 'server' });
+    } finally {
+      connection.release();
+    }
+  });
+});
+
+// Página de "pedido recebido" depois do envio pelo formulário (pode ser recarregada sem reenviar nada).
+router.get('/os/enviada', (req, res) => {
+  const created = req.session && req.session.osCreated;
+  res.set('Cache-Control', 'no-store');
+  if (!created) return res.redirect('/os/acompanhar');
+  return res.render('public/os-success', {
+    title: 'OS Sonorização recebida',
+    protocol: created.protocol,
+    publicCode: created.publicCode,
+    contact: created.contact
   });
 });
 

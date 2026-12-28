@@ -17,6 +17,7 @@ const osRoutes = require('./routes/os');
 const userRoutes = require('./routes/user');
 const adminRoutes = require('./routes/admin');
 const fileRoutes = require('./routes/files');
+const videoLinkRoutes = require('./routes/videoLinks');
 
 if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'troque-esta-chave')) {
   console.error('SESSION_SECRET ausente ou padrão. Defina uma chave forte no .env antes de iniciar em produção.');
@@ -107,7 +108,7 @@ app.use((req, res, next) => {
 app.use(async (req, res, next) => {
   res.locals.navCounts = null;
   const user = req.session.user;
-  if (!user || !['admin', 'revisor'].includes(user.role) || req.path.startsWith('/assets') || req.path.startsWith('/files')) return next();
+  if (!user || !['admin', 'revisor'].includes(user.role) || req.path.startsWith('/assets') || req.path.startsWith('/files') || req.path.startsWith('/v/')) return next();
   try {
     const [rows] = await pool.query(
       "SELECT status, COUNT(*) AS total FROM requests WHERE os_kind IN ('OS_SONORIZACAO', 'PRE_OS_SONORIZACAO') GROUP BY status"
@@ -136,6 +137,7 @@ app.get('/', (req, res, next) => {
 });
 
 app.use(osRoutes);
+app.use(videoLinkRoutes);
 app.use(authRoutes);
 app.use(userRoutes);
 app.use(adminRoutes);
@@ -144,6 +146,8 @@ app.use(fileRoutes);
 
 app.use((err, req, res, next) => {
   if (err && err.code === 'EBADCSRFTOKEN') {
+    // O formulário que envia em partes pede um token novo e tenta de novo sozinho.
+    if (req.xhr) return res.status(403).json({ ok: false, code: 'csrf', error: 'A página ficou aberta por muito tempo. Toque em Enviar de novo.' });
     req.flash('error', 'Token inválido. Atualize a página e tente novamente.');
     return res.redirect(req.headers.referer || '/');
   }

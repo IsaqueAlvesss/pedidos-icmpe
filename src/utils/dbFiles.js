@@ -26,18 +26,23 @@ async function buildRequestFileValues(requestId, fileType, files) {
   return values;
 }
 
+// Devolve os ids gravados, na mesma ordem dos arquivos (null quando o banco não informa).
 async function insertRequestFiles(connection, requestId, fileType, files) {
   const values = await buildRequestFileValues(requestId, fileType, files);
-  if (!values.length) return;
+  const ids = [];
+  if (!values.length) return ids;
 
   for (const value of values) {
-    await connection.query(
+    const out = await connection.query(
       `INSERT INTO request_files
        (request_id, file_type, original_name, stored_name, mime_type, size_bytes, file_data)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       value
     );
+    const result = Array.isArray(out) ? out[0] : null;
+    ids.push(result && result.insertId ? result.insertId : null);
   }
+  return ids;
 }
 
 function createPdfBuffer(buildFn, options = {}) {
